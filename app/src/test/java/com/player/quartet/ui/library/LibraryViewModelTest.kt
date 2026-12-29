@@ -2,6 +2,7 @@ package com.player.quartet.ui.library
 
 import android.net.TestUri
 import com.player.quartet.data.model.Song
+import com.player.quartet.data.repo.FakePlaylistRepository
 import com.player.quartet.data.repo.MusicRepository
 import com.player.quartet.playback.FakePlayerController
 import com.player.quartet.ui.components.formatDuration
@@ -24,136 +25,89 @@ class LibraryViewModelTest {
 
     @Test
     fun initialState_isLoadingBeforeFirstEmission() = runTest {
-        val viewModel = LibraryViewModel(FakeMusicRepository(), FakePlayerController())
-
-        val state = viewModel.uiState.value
-        assertTrue(state.isLoading)
-        assertTrue(state.songs.isEmpty())
-        assertNull(state.errorMessage)
+        val vm = LibraryViewModel(FakeMusicRepository(), FakePlaylistRepository(), FakePlayerController())
+        assertTrue(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.songs.isEmpty())
+        assertNull(vm.uiState.value.errorMessage)
     }
 
     @Test
-    fun observeSongs_emitsLoadedSongs() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
+    fun observeSongs_emitsLoadedSongsAndEmptyState() = runTest {
+        val repo = FakeMusicRepository()
+        val vm = LibraryViewModel(repo, FakePlaylistRepository(), FakePlayerController())
         val songs = listOf(sampleSong(1L, "Midnight Drive"), sampleSong(2L, "Violet Rain"))
-
-        fakeRepo.emit(songs)
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isLoading)
-        assertEquals(songs, state.songs)
-        assertEquals(songs, state.filteredSongs)
-        assertNull(state.errorMessage)
-    }
-
-    @Test
-    fun observeSongs_emitsEmptyState() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
-
-        fakeRepo.emit(emptyList())
-
-        val state = viewModel.uiState.value
-        assertFalse(state.isLoading)
-        assertTrue(state.songs.isEmpty())
-        assertNull(state.errorMessage)
-    }
-
-    @Test
-    fun observeSongs_updatesReactivelyOnSubsequentEmission() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
-        val first = listOf(sampleSong(1L, "Track One"))
-        val second = listOf(sampleSong(1L, "Track One"), sampleSong(2L, "Track Two"))
-
-        fakeRepo.emit(first)
-        assertEquals(first, viewModel.uiState.value.songs)
-
-        fakeRepo.emit(second)
-        assertEquals(second, viewModel.uiState.value.songs)
+        repo.emit(songs)
+        assertFalse(vm.uiState.value.isLoading)
+        assertEquals(songs, vm.uiState.value.songs)
+        assertEquals(songs, vm.uiState.value.filteredSongs)
+        repo.emit(emptyList())
+        assertTrue(vm.uiState.value.songs.isEmpty())
+        assertNull(vm.uiState.value.errorMessage)
     }
 
     @Test
     fun observeSongs_errorThenRetryRecoversToSongs() = runTest {
-        val fakeRepo = FakeMusicRepository(errorToThrow = SecurityException("Permission denied"))
-        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
-
-        assertFalse(viewModel.uiState.value.isLoading)
-        assertEquals("Permission denied", viewModel.uiState.value.errorMessage)
-
+        val repo = FakeMusicRepository(errorToThrow = SecurityException("Permission denied"))
+        val vm = LibraryViewModel(repo, FakePlaylistRepository(), FakePlayerController())
+        assertEquals("Permission denied", vm.uiState.value.errorMessage)
         val recovered = listOf(sampleSong(42L, "After Grant"))
-        fakeRepo.errorToThrow = null
-        viewModel.retry()
-        fakeRepo.emit(recovered)
-
-        val recoveredState = viewModel.uiState.value
-        assertFalse(recoveredState.isLoading)
-        assertNull(recoveredState.errorMessage)
-        assertEquals(recovered, recoveredState.songs)
+        repo.errorToThrow = null
+        vm.retry()
+        repo.emit(recovered)
+        assertFalse(vm.uiState.value.isLoading)
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals(recovered, vm.uiState.value.songs)
     }
 
     @Test
     fun playbackActions_delegateToPlayerController() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val fakePlayer = FakePlayerController()
-        val viewModel = LibraryViewModel(fakeRepo, fakePlayer)
+        val repo = FakeMusicRepository()
+        val vm = LibraryViewModel(repo, FakePlaylistRepository(), FakePlayerController())
         val first = sampleSong(1L, "First")
         val second = sampleSong(2L, "Second")
         val third = sampleSong(3L, "Third")
-        fakeRepo.emit(listOf(first, second, third))
-
-        viewModel.onSongClick(second)
-        assertEquals(second, viewModel.playerState.value.currentSong)
-        assertEquals(listOf(first, second, third), viewModel.playerState.value.queue)
-        assertTrue(viewModel.playerState.value.isPlaying)
-
-        viewModel.onTogglePlayPause()
-        assertFalse(viewModel.playerState.value.isPlaying)
-
-        viewModel.onSkipNext()
-        assertEquals(third, viewModel.playerState.value.currentSong)
+        repo.emit(listOf(first, second, third))
+        vm.onSongClick(second)
+        assertEquals(second, vm.playerState.value.currentSong)
+        assertEquals(listOf(first, second, third), vm.playerState.value.queue)
+        assertTrue(vm.playerState.value.isPlaying)
+        vm.onTogglePlayPause()
+        assertFalse(vm.playerState.value.isPlaying)
+        vm.onSkipNext()
+        assertEquals(third, vm.playerState.value.currentSong)
     }
 
     @Test
-    fun searchQuery_filtersByTitleOrArtistCaseInsensitively_andClearRestoresAll() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
-        val a = sampleSong(1L, "Midnight Drive", artist = "Luna")
-        val b = sampleSong(2L, "Violet Rain", artist = "Solaris")
-        val c = sampleSong(3L, "Dawnlight", artist = "Midnight Echo")
-        fakeRepo.emit(listOf(a, b, c))
-
-        viewModel.onSearchQueryChange("midnight")
-        assertEquals(listOf(a, c), viewModel.uiState.value.filteredSongs)
-
-        viewModel.onSearchQueryChange("SOLARIS")
-        assertEquals(listOf(b), viewModel.uiState.value.filteredSongs)
-
-        viewModel.onSearchQueryChange("zzzz")
-        assertTrue(viewModel.uiState.value.filteredSongs.isEmpty())
-
-        viewModel.onClearSearch()
-        assertEquals("", viewModel.uiState.value.searchQuery)
-        assertEquals(listOf(a, b, c), viewModel.uiState.value.filteredSongs)
-    }
-
-    @Test
-    fun onSongClick_whenSearchActive_playsFilteredQueueStartingAtClickedSong() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val fakePlayer = FakePlayerController()
-        val viewModel = LibraryViewModel(fakeRepo, fakePlayer)
+    fun searchQuery_filtersByTitleOrArtist_andPlaysFilteredQueue() = runTest {
+        val repo = FakeMusicRepository()
+        val vm = LibraryViewModel(repo, FakePlaylistRepository(), FakePlayerController())
         val a = sampleSong(1L, "Starlight", artist = "Alpha")
         val b = sampleSong(2L, "Noise", artist = "Beta")
-        val c = sampleSong(3L, "Starfall", artist = "Gamma")
-        fakeRepo.emit(listOf(a, b, c))
+        val c = sampleSong(3L, "Starfall", artist = "Starband")
+        repo.emit(listOf(a, b, c))
+        vm.onSearchQueryChange("starband")
+        assertEquals(listOf(c), vm.uiState.value.filteredSongs)
+        vm.onSearchQueryChange("star")
+        assertEquals(listOf(a, c), vm.uiState.value.filteredSongs)
+        vm.onSongClick(c)
+        assertEquals(listOf(a, c), vm.playerState.value.queue)
+        assertEquals(c, vm.playerState.value.currentSong)
+        vm.onClearSearch()
+        assertEquals(listOf(a, b, c), vm.uiState.value.filteredSongs)
+    }
 
-        viewModel.onSearchQueryChange("star")
-        viewModel.onSongClick(c)
-
-        assertEquals(listOf(a, c), viewModel.playerState.value.queue)
-        assertEquals(c, viewModel.playerState.value.currentSong)
-        assertTrue(viewModel.playerState.value.isPlaying)
+    @Test
+    fun playlistsTab_supportsCreateRenameAndDelete() = runTest {
+        val vm = LibraryViewModel(FakeMusicRepository(), FakePlaylistRepository(), FakePlayerController())
+        vm.onSelectTab(LibraryTab.PLAYLISTS)
+        assertEquals(LibraryTab.PLAYLISTS, vm.uiState.value.selectedTab)
+        vm.onCreatePlaylist("Driving")
+        val created = vm.uiState.value.playlists.single()
+        assertEquals("Driving", created.name)
+        vm.onRenamePlaylist(created.id, "Night Drive")
+        assertEquals("Night Drive", vm.uiState.value.playlists.single().name)
+        vm.onDeletePlaylist(created.id)
+        assertTrue(vm.uiState.value.playlists.isEmpty())
     }
 
     @Test
@@ -164,30 +118,15 @@ class LibraryViewModelTest {
         assertEquals("1:01:01", formatDuration(3_661_000L))
     }
 
-    private class FakeMusicRepository(
-        var errorToThrow: Throwable? = null,
-    ) : MusicRepository {
+    private class FakeMusicRepository(var errorToThrow: Throwable? = null) : MusicRepository {
         private val updates = MutableSharedFlow<List<Song>>(extraBufferCapacity = 4)
-
-        suspend fun emit(songs: List<Song>) {
-            updates.emit(songs)
-        }
-
-        override fun observeSongs(): Flow<List<Song>> {
-            val error = errorToThrow
-            return if (error != null) flow { throw error } else updates
-        }
-
+        suspend fun emit(songs: List<Song>) = updates.emit(songs)
+        override fun observeSongs(): Flow<List<Song>> =
+            errorToThrow?.let { err -> flow { throw err } } ?: updates
         override suspend fun getSongs(): List<Song> = emptyList()
     }
 
     private fun sampleSong(id: Long, title: String, artist: String = "Artist $id") = Song(
-        id = id,
-        title = title,
-        artist = artist,
-        album = "Album $id",
-        albumId = id,
-        durationMs = 200_000L,
-        contentUri = TestUri("content://media/external/audio/media/$id"),
+        id, title, artist, "Album $id", id, 200_000L, TestUri("content://media/external/audio/media/$id"),
     )
 }

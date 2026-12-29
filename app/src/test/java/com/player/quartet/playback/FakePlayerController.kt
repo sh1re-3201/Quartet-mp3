@@ -39,6 +39,22 @@ class FakePlayerController : PlayerController {
         }
     }
 
+    override fun shufflePlayQueue(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        currentIndex = 0
+        val song = songs[currentIndex]
+        _state.update {
+            it.copy(
+                queue = songs,
+                currentSong = song,
+                durationMs = song.durationMs,
+                positionMs = 0L,
+                shuffle = true,
+                isPlaying = true,
+            )
+        }
+    }
+
     override fun togglePlayPause() {
         _state.update { it.copy(isPlaying = !it.isPlaying) }
     }

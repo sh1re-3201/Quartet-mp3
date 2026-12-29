@@ -1,0 +1,100 @@
+package com.player.quartet.ui.playlist
+
+import android.net.TestUri
+import com.player.quartet.data.model.Song
+import com.player.quartet.data.repo.FakePlaylistRepository
+import com.player.quartet.data.repo.MusicRepository
+import com.player.quartet.playback.FakePlayerController
+import com.player.quartet.util.MainDispatcherRule
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class PlaylistViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun onShufflePlay_enablesShuffleAndStartsPlaylistQueue() = runTest {
+        val songs = listOf(sampleSong(1L, "A"), sampleSong(2L, "B"), sampleSong(3L, "C"))
+        val musicRepo = InMemoryMusicRepo(songs)
+        val playlistRepo = FakePlaylistRepository(MutableStateFlow(songs))
+        val id = playlistRepo.createPlaylist("Chill")
+        playlistRepo.addSongsToPlaylist(id, listOf(1L, 2L, 3L))
+        val player = FakePlayerController()
+        val viewModel = PlaylistViewModel(id, playlistRepo, musicRepo, player)
+
+        viewModel.onShufflePlay()
+
+        assertTrue(viewModel.playerState.value.shuffle)
+        assertTrue(viewModel.playerState.value.isPlaying)
+        assertEquals(songs, viewModel.playerState.value.queue)
+    }
+
+    @Test
+    fun onPlayPlaylist_and_onSongClick_startPlaylistQueue() = runTest {
+        val songs = listOf(sampleSong(1L, "One"), sampleSong(2L, "Two"))
+        val musicRepo = InMemoryMusicRepo(songs)
+        val playlistRepo = FakePlaylistRepository(MutableStateFlow(songs))
+        val id = playlistRepo.createPlaylist("Focus")
+        playlistRepo.addSongsToPlaylist(id, listOf(1L, 2L))
+        val player = FakePlayerController()
+        val viewModel = PlaylistViewModel(id, playlistRepo, musicRepo, player)
+
+        viewModel.onPlayPlaylist()
+        assertEquals(songs[0], viewModel.playerState.value.currentSong)
+        assertEquals(songs, viewModel.playerState.value.queue)
+
+        viewModel.onSongClick(songs[1])
+        assertEquals(songs[1], viewModel.playerState.value.currentSong)
+    }
+
+    @Test
+    fun addRemoveReorderRenameAndDelete_updatePlaylistState() = runTest {
+        val s1 = sampleSong(1L, "One")
+        val s2 = sampleSong(2L, "Two")
+        val s3 = sampleSong(3L, "Three")
+        val musicRepo = InMemoryMusicRepo(listOf(s1, s2, s3))
+        val playlistRepo = FakePlaylistRepository(MutableStateFlow(listOf(s1, s2, s3)))
+        val id = playlistRepo.createPlaylist("Gym")
+        val viewModel = PlaylistViewModel(id, playlistRepo, musicRepo, FakePlayerController())
+
+        viewModel.onAddSongs(listOf(1L, 2L, 3L, 2L))
+        assertEquals(listOf(s1, s2, s3), viewModel.uiState.value.playlist?.songs)
+
+        viewModel.onReorderSongs(listOf(3L, 1L, 2L))
+        assertEquals(listOf(s3, s1, s2), viewModel.uiState.value.playlist?.songs)
+
+        viewModel.onRemoveSong(1L)
+        assertEquals(listOf(s3, s2), viewModel.uiState.value.playlist?.songs)
+
+        viewModel.onRenamePlaylist("Workout")
+        assertEquals("Workout", viewModel.uiState.value.playlist?.name)
+
+        viewModel.onDeletePlaylist()
+        assertTrue(viewModel.uiState.value.isDeleted)
+        assertNull(viewModel.uiState.value.playlist)
+    }
+
+    private class InMemoryMusicRepo(songs: List<Song>) : MusicRepository {
+        private val flow = MutableStateFlow(songs)
+        override fun observeSongs(): Flow<List<Song>> = flow
+        override suspend fun getSongs(): List<Song> = flow.value
+    }
+
+    private fun sampleSong(id: Long, title: String) = Song(
+        id = id,
+        title = title,
+        artist = "Artist $id",
+        album = "Album $id",
+        albumId = id,
+        durationMs = 190_000L,
+        contentUri = TestUri("content://media/external/audio/media/$id"),
+    )
+}
