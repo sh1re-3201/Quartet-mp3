@@ -3,7 +3,7 @@
 ## 1. Product Scope
 
 **Must Have:**
-- List local audio files stored on the device
+- List all typical local audio formats stored on the device (`MediaStore` `IS_MUSIC != 0` — MP3, FLAC, M4A/AAC, WAV, OGG, OPUS, etc.)
 - Play, pause, next, previous, seek
 - Shuffle and repeat (`off` / `one` / `all`)
 - Background playback with media notification and lock-screen controls
@@ -22,7 +22,7 @@
 | Layer | Technology |
 | :--- | :--- |
 | Language & Async | Kotlin, Coroutines, `Flow` / `StateFlow` |
-| UI | Jetpack Compose, Material 3, Navigation Compose |
+| UI | Jetpack Compose, Material 3, Google Material Icons (`material-icons-extended`), Navigation Compose |
 | Playback | AndroidX Media3 (`media3-exoplayer`, `media3-session`) |
 | Audio Library Data | Android `MediaStore` (`ContentResolver` + `ContentObserver`) |
 | Local Database | Room (playlists only) with KSP |
@@ -30,7 +30,7 @@
 | Album Art | Coil (local `content://media/external/audio/albumart` URIs only; no network fetcher) |
 | Dependency Injection | Manual DI via single `AppContainer` class (no Hilt) |
 | Build & SDK | Gradle Kotlin DSL, `gradle/libs.versions.toml`, `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37` |
-| Testing | JUnit 4, `kotlinx-coroutines-test` |
+| Testing | JUnit 4, `kotlinx-coroutines-test` (builds + unit tests; device/emulator testing skipped per user preference) |
 
 *Do not add dependencies outside this table without explicit user approval. Verify exact artifact versions from Google Maven / Maven Central metadata before adding.*
 
@@ -82,7 +82,8 @@ ui/
   External audio collection, `IS_MUSIC != 0`, sorted by `TITLE` ascending. Execute on `Dispatchers.IO`. Register a `ContentObserver` on `MediaStore.Audio.Media.EXTERNAL_CONTENT_URI` to auto-refresh flows. Never copy song rows into Room.
 - **Room schema** (playlists only):
   - `playlists(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, createdAt INTEGER NOT NULL)`
-  - `playlist_songs(playlistId INTEGER NOT NULL, position INTEGER NOT NULL, songId INTEGER NOT NULL, PRIMARY KEY(playlistId, position), FOREIGN KEY(playlistId) REFERENCES playlists(id) ON DELETE CASCADE)`
+  - `playlist_songs(playlistId INTEGER NOT NULL, position INTEGER NOT NULL, songId INTEGER NOT NULL, PRIMARY KEY(playlistId, position), UNIQUE(playlistId, songId), FOREIGN KEY(playlistId) REFERENCES playlists(id) ON DELETE CASCADE)`
+  - No two identical songs are allowed in a playlist (enforced by `UNIQUE(playlistId, songId)` index/constraint and UI picker deduplication).
   - MediaStore IDs can change after device rescans; join in memory against `MusicRepository` songs and skip missing `songId` entries without crashing.
 - **DataStore (Preferences)**:
   `queueSongIds`, `currentIndex`, `positionMs`, `shuffle`, `repeatMode`.
@@ -108,11 +109,13 @@ ui/
 
 ## 6. Screens & UI States
 
+**Theme**: Always-dark Spotify color scheme (`#121212` / `#181818` / `#282828`) with pastel purple (`#C4B5FD`) replacing Spotify green. Ignores device light/dark settings and dynamic wallpaper colors.
+
 Every screen must handle **loading**, **empty**, and **error** states cleanly:
 1. **Permission**: Explains why local audio storage access is needed; handles permanent denial with an "Open App Settings" button (`ACTION_APPLICATION_DETAILS_SETTINGS`).
 2. **Library**: Two tabs (`Songs`, `Playlists`), search bar (title or artist), persistent bottom `MiniPlayer` when a track is loaded.
 3. **Now Playing**: Album art (with fallback vector placeholder), title, artist, interactive seek bar + timestamps, previous / play-pause / next transport, shuffle toggle, repeat cycle (`off` -> `all` -> `one`).
-4. **Playlist Detail**: Song list for a playlist, add songs picker, remove song, reorder songs (up/down or drag), rename/delete actions.
+4. **Playlist Detail**: Song list for a playlist, add songs picker (duplicates disallowed), remove song, reorder songs via drag-and-drop handles, rename/delete actions.
 
 ## 7. Implementation Phases & Acceptance Criteria
 

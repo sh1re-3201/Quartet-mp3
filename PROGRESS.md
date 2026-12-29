@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 0 COMPLETE (Waiting for User Approval to Start Phase 1)
+## Current Status: Phase 1 IN PROGRESS
 
-> **CLI Agent Handoff Notice**: Phase 0 is complete and verified. Do **NOT** start Phase 1 automatically until the user approves proceeding (and confirms any preferences under "Open Items Before Phase 1" below).
+> **CLI Agent Handoff Notice**: Phase 0 is complete and approved. Currently executing Phase 1 (Confirmed Specs, Theme, Permissions & Song Library).
 
 ---
 
@@ -33,18 +33,22 @@
 
 ---
 
-## Open Items to Confirm Before Starting Phase 1
+## Confirmed Product Decisions
 
-1. **Root package name**: Keep existing `com.player.quartet` (default documented in `AGENTS.md` and `PLANS.md`), or refactor to `com.example.mp3player`?
-2. **UI / playback icons**: Use custom Material vector drawables in `app/src/main/res/drawable/` (zero extra dependencies — default), or add `androidx.compose.material:material-icons-extended`?
-3. **Test device**: Connect an Android phone via USB debugging (or boot an AVD emulator) with sample `.mp3` files for Phase 1 verification.
+1. **Root package & app name**: Keep `com.player.quartet`; display name `Quartet`.
+2. **UI / playback icons**: Official Google Material Icons via `androidx.compose.material:material-icons-extended` (Compose BOM-managed).
+3. **Audio formats**: Support all typical local audio formats via `MediaStore` (`IS_MUSIC != 0` — MP3, FLAC, M4A/AAC, WAV, OGG, OPUS, etc.).
+4. **Playlists**: No two identical songs allowed in a playlist; drag-and-drop handles for reordering (Phase 4).
+5. **Theme**: Always-dark Spotify color scheme (`#121212` / `#181818` / `#282828`) with pastel purple (`#C4B5FD`) replacing Spotify green; ignores device light/dark settings and dynamic wallpaper colors.
+6. **Verification**: Device/emulator testing skipped per user preference; verify via `.\gradlew.bat assembleDebug`, `.\gradlew.bat test`, and merged manifest `INTERNET` check.
 
 ---
 
 ## Upcoming Phases
 
-### Phase 1 — Permission Flow & Song Library (`PENDING`)
-- [ ] Add verified Coroutines / ViewModel Compose dependencies (if not yet in `libs.versions.toml`) after checking Google Maven / Maven Central metadata
+### Phase 1 — Permission Flow & Song Library (`IN PROGRESS`)
+- [ ] Add verified Coroutines / ViewModel Compose / Material Icons Extended dependencies in `libs.versions.toml`
+- [ ] Apply always-dark Spotify + pastel purple theme and capitalize `app_name` to `Quartet`
 - [ ] Declare `READ_MEDIA_AUDIO` and `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`) in `AndroidManifest.xml`
 - [ ] Create `Song` model (`data/model/Song.kt`)
 - [ ] Implement `MediaStoreDataSource` (`Dispatchers.IO` query `IS_MUSIC != 0` sorted by title + `ContentObserver` flow)
@@ -52,7 +56,7 @@
 - [ ] Create `App.kt` and `AppContainer.kt` (manual DI) and register `android:name=".App"` in `AndroidManifest.xml`
 - [ ] Build `PermissionScreen` (rationale + permanent denial "Open App Settings" button)
 - [ ] Build initial `LibraryScreen` & `LibraryViewModel` song list (handling loading, empty, error states)
-- [ ] Build, verify no `INTERNET` permission, test on device, update `PROGRESS.md`, and **STOP**
+- [ ] Build, verify no `INTERNET` permission, run unit tests (`.\gradlew.bat test`), update `PROGRESS.md`, and **STOP**
 
 ### Phase 2 — Background Playback & Mini Player (`PENDING`)
 - [ ] Add verified Media3 (`media3-exoplayer`, `media3-session`) and Coil dependencies (ensure zero `INTERNET` permission in merged manifest)
