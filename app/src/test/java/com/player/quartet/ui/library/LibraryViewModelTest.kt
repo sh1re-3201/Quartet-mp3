@@ -5,26 +5,18 @@ import com.player.quartet.data.model.Song
 import com.player.quartet.data.repo.MusicRepository
 import com.player.quartet.playback.FakePlayerController
 import com.player.quartet.ui.components.formatDuration
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.player.quartet.util.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest {
 
     @get:Rule
@@ -51,6 +43,7 @@ class LibraryViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
         assertEquals(songs, state.songs)
+        assertEquals(songs, state.filteredSongs)
         assertNull(state.errorMessage)
     }
 
@@ -123,6 +116,47 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun searchQuery_filtersByTitleOrArtistCaseInsensitively_andClearRestoresAll() = runTest {
+        val fakeRepo = FakeMusicRepository()
+        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
+        val a = sampleSong(1L, "Midnight Drive", artist = "Luna")
+        val b = sampleSong(2L, "Violet Rain", artist = "Solaris")
+        val c = sampleSong(3L, "Dawnlight", artist = "Midnight Echo")
+        fakeRepo.emit(listOf(a, b, c))
+
+        viewModel.onSearchQueryChange("midnight")
+        assertEquals(listOf(a, c), viewModel.uiState.value.filteredSongs)
+
+        viewModel.onSearchQueryChange("SOLARIS")
+        assertEquals(listOf(b), viewModel.uiState.value.filteredSongs)
+
+        viewModel.onSearchQueryChange("zzzz")
+        assertTrue(viewModel.uiState.value.filteredSongs.isEmpty())
+
+        viewModel.onClearSearch()
+        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertEquals(listOf(a, b, c), viewModel.uiState.value.filteredSongs)
+    }
+
+    @Test
+    fun onSongClick_whenSearchActive_playsFilteredQueueStartingAtClickedSong() = runTest {
+        val fakeRepo = FakeMusicRepository()
+        val fakePlayer = FakePlayerController()
+        val viewModel = LibraryViewModel(fakeRepo, fakePlayer)
+        val a = sampleSong(1L, "Starlight", artist = "Alpha")
+        val b = sampleSong(2L, "Noise", artist = "Beta")
+        val c = sampleSong(3L, "Starfall", artist = "Gamma")
+        fakeRepo.emit(listOf(a, b, c))
+
+        viewModel.onSearchQueryChange("star")
+        viewModel.onSongClick(c)
+
+        assertEquals(listOf(a, c), viewModel.playerState.value.queue)
+        assertEquals(c, viewModel.playerState.value.currentSong)
+        assertTrue(viewModel.playerState.value.isPlaying)
+    }
+
+    @Test
     fun formatDuration_formatsEdgeCases() {
         assertEquals("0:00", formatDuration(-500L))
         assertEquals("0:00", formatDuration(0L))
@@ -147,26 +181,13 @@ class LibraryViewModelTest {
         override suspend fun getSongs(): List<Song> = emptyList()
     }
 
-    private fun sampleSong(id: Long, title: String) = Song(
+    private fun sampleSong(id: Long, title: String, artist: String = "Artist $id") = Song(
         id = id,
         title = title,
-        artist = "Artist $id",
+        artist = artist,
         album = "Album $id",
         albumId = id,
         durationMs = 200_000L,
         contentUri = TestUri("content://media/external/audio/media/$id"),
     )
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
-class MainDispatcherRule(
-    private val testDispatcher: TestDispatcher = UnconfinedTestDispatcher(),
-) : TestWatcher() {
-    override fun starting(description: Description) {
-        Dispatchers.setMain(testDispatcher)
-    }
-
-    override fun finished(description: Description) {
-        Dispatchers.resetMain()
-    }
 }
