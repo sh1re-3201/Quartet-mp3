@@ -9,11 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.player.quartet.ui.library.LibraryScreen
-import com.player.quartet.ui.library.LibraryViewModel
+import com.player.quartet.ui.nav.AppNavHost
 import com.player.quartet.ui.permission.AudioPermissionGate
 import com.player.quartet.ui.theme.QuartetTheme
 
@@ -30,22 +26,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             QuartetTheme {
                 AudioPermissionGate(onOpenSettings = ::openAppSettings) {
-                    val viewModel: LibraryViewModel = viewModel(
-                        factory = LibraryViewModel.factory(
-                            musicRepository = container.musicRepository,
-                            playerController = container.playerController,
-                        ),
-                    )
-                    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
-                    LibraryScreen(
-                        uiState = uiState,
-                        playerState = playerState,
-                        onRetry = viewModel::retry,
-                        onSongClick = viewModel::onSongClick,
-                        onTogglePlayPause = viewModel::onTogglePlayPause,
-                        onSkipNext = viewModel::onSkipNext,
-                    )
+                    AppNavHost(container = container)
                 }
             }
         }
