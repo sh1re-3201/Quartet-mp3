@@ -20,6 +20,8 @@ import kotlinx.coroutines.launch
 data class LibraryUiState(
     val isLoading: Boolean = true,
     val songs: List<Song> = emptyList(),
+    val filteredSongs: List<Song> = emptyList(),
+    val searchQuery: String = "",
     val errorMessage: String? = null,
 )
 
@@ -43,11 +45,24 @@ class LibraryViewModel(
         observeLibrary()
     }
 
+    fun onSearchQueryChange(query: String) {
+        _uiState.update { current ->
+            current.copy(
+                searchQuery = query,
+                filteredSongs = filterSongs(current.songs, query),
+            )
+        }
+    }
+
+    fun onClearSearch() {
+        onSearchQueryChange("")
+    }
+
     fun onSongClick(song: Song) {
-        val songs = _uiState.value.songs
-        val index = songs.indexOfFirst { it.id == song.id }
+        val visibleSongs = _uiState.value.filteredSongs
+        val index = visibleSongs.indexOfFirst { it.id == song.id }
         if (index >= 0) {
-            playerController.playQueue(songs, index)
+            playerController.playQueue(visibleSongs, index)
         } else {
             playerController.playQueue(listOf(song), 0)
         }
@@ -79,10 +94,20 @@ class LibraryViewModel(
                         it.copy(
                             isLoading = false,
                             songs = songs,
+                            filteredSongs = filterSongs(songs, it.searchQuery),
                             errorMessage = null,
                         )
                     }
                 }
+        }
+    }
+
+    private fun filterSongs(songs: List<Song>, query: String): List<Song> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return songs
+        return songs.filter { song ->
+            song.title.contains(trimmed, ignoreCase = true) ||
+                song.artist.contains(trimmed, ignoreCase = true)
         }
     }
 
