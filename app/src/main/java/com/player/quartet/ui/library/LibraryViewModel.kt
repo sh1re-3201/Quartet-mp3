@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.player.quartet.data.model.Song
 import com.player.quartet.data.repo.MusicRepository
+import com.player.quartet.playback.PlayerController
+import com.player.quartet.playback.PlayerState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,10 +25,13 @@ data class LibraryUiState(
 
 class LibraryViewModel(
     private val musicRepository: MusicRepository,
+    private val playerController: PlayerController,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
+
+    val playerState: StateFlow<PlayerState> = playerController.state
 
     private var observeJob: Job? = null
 
@@ -36,6 +41,24 @@ class LibraryViewModel(
 
     fun retry() {
         observeLibrary()
+    }
+
+    fun onSongClick(song: Song) {
+        val songs = _uiState.value.songs
+        val index = songs.indexOfFirst { it.id == song.id }
+        if (index >= 0) {
+            playerController.playQueue(songs, index)
+        } else {
+            playerController.playQueue(listOf(song), 0)
+        }
+    }
+
+    fun onTogglePlayPause() {
+        playerController.togglePlayPause()
+    }
+
+    fun onSkipNext() {
+        playerController.seekToNext()
     }
 
     private fun observeLibrary() {
@@ -66,11 +89,13 @@ class LibraryViewModel(
     companion object {
         private const val DEFAULT_ERROR_MESSAGE = "Unable to read local audio library."
 
-        fun factory(musicRepository: MusicRepository): ViewModelProvider.Factory =
-            viewModelFactory {
-                initializer {
-                    LibraryViewModel(musicRepository)
-                }
+        fun factory(
+            musicRepository: MusicRepository,
+            playerController: PlayerController,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                LibraryViewModel(musicRepository, playerController)
             }
+        }
     }
 }

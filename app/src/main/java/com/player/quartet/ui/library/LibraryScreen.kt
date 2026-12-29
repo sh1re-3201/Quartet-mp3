@@ -18,21 +18,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.player.quartet.data.model.Song
+import com.player.quartet.playback.PlayerState
 import com.player.quartet.ui.components.EmptyState
 import com.player.quartet.ui.components.ErrorState
 import com.player.quartet.ui.components.LoadingState
+import com.player.quartet.ui.components.MiniPlayer
 import com.player.quartet.ui.components.SongRow
 
 @Composable
 fun LibraryScreen(
     uiState: LibraryUiState,
+    playerState: PlayerState,
     onRetry: () -> Unit,
-    onSongClick: (Song) -> Unit = {},
+    onSongClick: (Song) -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onMiniPlayerClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (playerState.currentSong != null) {
+                MiniPlayer(
+                    playerState = playerState,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onSkipNext = onSkipNext,
+                    onClick = onMiniPlayerClick,
+                )
+            }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -66,6 +82,8 @@ fun LibraryScreen(
                     ) { song ->
                         SongRow(
                             song = song,
+                            isCurrentSong = song.id == playerState.currentSong?.id,
+                            isPlaying = playerState.isPlaying,
                             onClick = { onSongClick(song) },
                         )
                     }

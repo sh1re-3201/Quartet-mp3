@@ -18,27 +18,55 @@ import com.player.quartet.ui.permission.AudioPermissionGate
 import com.player.quartet.ui.theme.QuartetTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val container: AppContainer by lazy { (application as App).container }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        val container = (application as App).container
         setContent {
             QuartetTheme {
                 AudioPermissionGate(onOpenSettings = ::openAppSettings) {
                     val viewModel: LibraryViewModel = viewModel(
-                        factory = LibraryViewModel.factory(container.musicRepository),
+                        factory = LibraryViewModel.factory(
+                            musicRepository = container.musicRepository,
+                            playerController = container.playerController,
+                        ),
                     )
                     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
                     LibraryScreen(
                         uiState = uiState,
+                        playerState = playerState,
                         onRetry = viewModel::retry,
+                        onSongClick = viewModel::onSongClick,
+                        onTogglePlayPause = viewModel::onTogglePlayPause,
+                        onSkipNext = viewModel::onSkipNext,
                     )
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.playerController.connect()
+        container.playerController.setUiVisible(true)
+    }
+
+    override fun onStop() {
+        container.playerController.setUiVisible(false)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            container.playerController.release()
+        }
+        super.onDestroy()
     }
 
     private fun openAppSettings() {
