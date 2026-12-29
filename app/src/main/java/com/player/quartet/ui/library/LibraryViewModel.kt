@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.player.quartet.data.model.PlaylistSummary
 import com.player.quartet.data.model.Song
 import com.player.quartet.data.repo.MusicRepository
+import com.player.quartet.data.repo.PlaylistRepository
 import com.player.quartet.playback.PlayerController
 import com.player.quartet.playback.PlayerState
 import kotlinx.coroutines.Job
@@ -17,16 +19,21 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class LibraryTab { SONGS, PLAYLISTS }
+
 data class LibraryUiState(
+    val selectedTab: LibraryTab = LibraryTab.SONGS,
     val isLoading: Boolean = true,
     val songs: List<Song> = emptyList(),
     val filteredSongs: List<Song> = emptyList(),
+    val playlists: List<PlaylistSummary> = emptyList(),
     val searchQuery: String = "",
     val errorMessage: String? = null,
 )
 
 class LibraryViewModel(
     private val musicRepository: MusicRepository,
+    private val playlistRepository: PlaylistRepository,
     private val playerController: PlayerController,
 ) : ViewModel() {
 
@@ -39,10 +46,15 @@ class LibraryViewModel(
 
     init {
         observeLibrary()
+        observePlaylists()
     }
 
     fun retry() {
         observeLibrary()
+    }
+
+    fun onSelectTab(tab: LibraryTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
     }
 
     fun onSearchQueryChange(query: String) {
@@ -66,6 +78,18 @@ class LibraryViewModel(
         } else {
             playerController.playQueue(listOf(song), 0)
         }
+    }
+
+    fun onCreatePlaylist(name: String) {
+        viewModelScope.launch { playlistRepository.createPlaylist(name) }
+    }
+
+    fun onRenamePlaylist(playlistId: Long, newName: String) {
+        viewModelScope.launch { playlistRepository.renamePlaylist(playlistId, newName) }
+    }
+
+    fun onDeletePlaylist(playlistId: Long) {
+        viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
     }
 
     fun onTogglePlayPause() {
@@ -102,6 +126,15 @@ class LibraryViewModel(
         }
     }
 
+    private fun observePlaylists() {
+        viewModelScope.launch {
+            playlistRepository.observePlaylists()
+                .collect { playlists ->
+                    _uiState.update { it.copy(playlists = playlists) }
+                }
+        }
+    }
+
     private fun filterSongs(songs: List<Song>, query: String): List<Song> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return songs
@@ -116,10 +149,11 @@ class LibraryViewModel(
 
         fun factory(
             musicRepository: MusicRepository,
+            playlistRepository: PlaylistRepository,
             playerController: PlayerController,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                LibraryViewModel(musicRepository, playerController)
+                LibraryViewModel(musicRepository, playlistRepository, playerController)
             }
         }
     }
