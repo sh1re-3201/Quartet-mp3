@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 1 IN PROGRESS
+## Current Status: Phase 1 COMPLETE (Waiting for User Approval to Start Phase 2)
 
-> **CLI Agent Handoff Notice**: Phase 0 is complete and approved. Currently executing Phase 1 (Confirmed Specs, Theme, Permissions & Song Library).
+> **CLI Agent Handoff Notice**: Phase 1 is complete and verified (`assembleDebug`, `test`, and zero `INTERNET` permission in merged manifest). Do **NOT** start Phase 2 until the user approves proceeding.
 
 ---
 
@@ -46,17 +46,17 @@
 
 ## Upcoming Phases
 
-### Phase 1 — Permission Flow & Song Library (`IN PROGRESS`)
-- [ ] Add verified Coroutines / ViewModel Compose / Material Icons Extended dependencies in `libs.versions.toml`
-- [ ] Apply always-dark Spotify + pastel purple theme and capitalize `app_name` to `Quartet`
-- [ ] Declare `READ_MEDIA_AUDIO` and `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`) in `AndroidManifest.xml`
-- [ ] Create `Song` model (`data/model/Song.kt`)
-- [ ] Implement `MediaStoreDataSource` (`Dispatchers.IO` query `IS_MUSIC != 0` sorted by title + `ContentObserver` flow)
-- [ ] Implement `MusicRepository` (`data/repo/MusicRepository.kt`)
-- [ ] Create `App.kt` and `AppContainer.kt` (manual DI) and register `android:name=".App"` in `AndroidManifest.xml`
-- [ ] Build `PermissionScreen` (rationale + permanent denial "Open App Settings" button)
-- [ ] Build initial `LibraryScreen` & `LibraryViewModel` song list (handling loading, empty, error states)
-- [ ] Build, verify no `INTERNET` permission, run unit tests (`.\gradlew.bat test`), update `PROGRESS.md`, and **STOP**
+### Phase 1 — Permission Flow & Song Library (`DONE`)
+- [x] Add verified Coroutines / ViewModel Compose / Material Icons Extended dependencies in `libs.versions.toml`
+- [x] Apply always-dark Spotify + pastel purple theme and capitalize `app_name` to `Quartet`
+- [x] Declare `READ_MEDIA_AUDIO` and `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`) in `AndroidManifest.xml`
+- [x] Create `Song` model (`data/model/Song.kt`)
+- [x] Implement `MediaStoreDataSource` (`Dispatchers.IO` query `IS_MUSIC != 0` sorted by title + `ContentObserver` flow)
+- [x] Implement `MusicRepository` (`data/repo/MusicRepository.kt`)
+- [x] Create `App.kt` and `AppContainer.kt` (manual DI) and register `android:name=".App"` in `AndroidManifest.xml`
+- [x] Build `PermissionScreen` (rationale + permanent denial "Open App Settings" button)
+- [x] Build initial `LibraryScreen` & `LibraryViewModel` song list (handling loading, empty, error states)
+- [x] Build, verify no `INTERNET` permission, run unit tests (`.\gradlew.bat test`), update `PROGRESS.md`, and **STOP**
 
 ### Phase 2 — Background Playback & Mini Player (`PENDING`)
 - [ ] Add verified Media3 (`media3-exoplayer`, `media3-session`) and Coil dependencies (ensure zero `INTERNET` permission in merged manifest)
