@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 2 COMPLETE (Waiting for User Approval to Start Phase 3)
+## Current Status: Phase 3 IN PROGRESS
 
-> **CLI Agent Handoff Notice**: Phase 2 is complete and verified (`assembleDebug`, `test`, and zero `INTERNET` permission in merged manifest). Do **NOT** start Phase 3 until the user approves proceeding.
+> **CLI Agent Handoff Notice**: Phase 2 is complete and approved. Currently executing Phase 3 (Navigation Compose, Now Playing Screen, Transport Modes & Search).
 
 ---
 
@@ -67,12 +67,12 @@
 - [x] Wire tap-to-play in `LibraryScreen` and add persistent bottom `MiniPlayer` with local Coil `AlbumArt`
 - [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
-### Phase 3 — Now Playing, Transport Modes & Search (`PENDING`)
-- [ ] Add verified `navigation-compose` dependency
+### Phase 3 — Now Playing, Transport Modes & Search (`IN PROGRESS`)
+- [ ] Add verified `navigation-compose` (`2.10.2`) dependency
 - [ ] Wire `AppNavHost` (`Library` <-> `NowPlaying`)
 - [ ] Build `NowPlayingScreen` & `NowPlayingViewModel` (album art, seek bar, play/pause/next/prev, shuffle, repeat `off`/`one`/`all`)
 - [ ] Implement search by title or artist in `LibraryScreen` / `LibraryViewModel`
-- [ ] Build, verify UI <-> notification state sync, update `PROGRESS.md`, and **STOP**
+- [ ] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
 ### Phase 4 — Room & Playlists (`PENDING`)
 - [ ] Add verified Room + KSP plugin & dependencies
