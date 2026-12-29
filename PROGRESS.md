@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 3 COMPLETE (Waiting for User Approval to Start Phase 4)
+## Current Status: Phase 4 IN PROGRESS
 
-> **CLI Agent Handoff Notice**: Phase 3 is complete and verified (`assembleDebug`, `test`, and zero `INTERNET` permission in merged manifest). Do **NOT** start Phase 4 until the user approves proceeding.
+> **CLI Agent Handoff Notice**: Phase 3 is complete and approved. Currently executing Phase 4 (Room Playlists, Unique-Song Constraint, Drag-and-Drop Reordering & Playlist Shuffle Play).
 
 ---
 
@@ -74,11 +74,12 @@
 - [x] Implement search by title or artist in `LibraryScreen` / `LibraryViewModel`
 - [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
-### Phase 4 — Room & Playlists (`PENDING`)
-- [ ] Add verified Room + KSP plugin & dependencies
-- [ ] Implement `Entities.kt`, `PlaylistDao.kt`, `AppDatabase.kt`, `Playlist.kt`, and `PlaylistRepository.kt` (skip missing MediaStore IDs safely)
-- [ ] Build Playlists tab in `LibraryScreen` (create, rename, delete) and `PlaylistScreen` / `PlaylistViewModel` (list, add, remove, reorder)
-- [ ] Build, verify playlist survival across restarts & missing-file handling, update `PROGRESS.md`, and **STOP**
+### Phase 4 — Room & Playlists (`IN PROGRESS`)
+- [ ] Add verified Room (`2.8.5`) + KSP (`2.3.16`) plugin & dependencies
+- [ ] Implement `Entities.kt`, `PlaylistDao.kt`, `AppDatabase.kt`, `Playlist.kt`, and `PlaylistRepository.kt` (no duplicates; skip missing MediaStore IDs safely)
+- [ ] Add `shufflePlayQueue` to `PlayerController` and prominent **Shuffle Play** + **Play** buttons on `PlaylistScreen`
+- [ ] Build Playlists tab in `LibraryScreen` (create, rename, delete) and `PlaylistScreen` / `PlaylistViewModel` (list, add unique songs, remove, drag-and-drop reorder)
+- [ ] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
 ### Phase 5 — Save & Restore Queue (`PENDING`)
 - [ ] Add verified `datastore-preferences` dependency

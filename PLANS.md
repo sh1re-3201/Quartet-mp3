@@ -115,7 +115,7 @@ Every screen must handle **loading**, **empty**, and **error** states cleanly:
 1. **Permission**: Explains why local audio storage access is needed; handles permanent denial with an "Open App Settings" button (`ACTION_APPLICATION_DETAILS_SETTINGS`).
 2. **Library**: Two tabs (`Songs`, `Playlists`), search bar (title or artist), persistent bottom `MiniPlayer` when a track is loaded.
 3. **Now Playing**: Album art (with fallback vector placeholder), title, artist, interactive seek bar + timestamps, previous / play-pause / next transport, shuffle toggle, repeat cycle (`off` -> `all` -> `one`).
-4. **Playlist Detail**: Song list for a playlist, add songs picker (duplicates disallowed), remove song, reorder songs via drag-and-drop handles, rename/delete actions.
+4. **Playlist Detail**: Song list for a playlist, one-tap **Shuffle Play** and **Play** header actions, add songs picker (duplicates disallowed), remove song, reorder songs via drag-and-drop handles, rename/delete actions.
 
 ## 7. Implementation Phases & Acceptance Criteria
 
