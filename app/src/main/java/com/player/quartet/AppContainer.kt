@@ -5,8 +5,10 @@ import com.player.quartet.data.db.AppDatabase
 import com.player.quartet.data.media.MediaStoreDataSource
 import com.player.quartet.data.repo.DefaultMusicRepository
 import com.player.quartet.data.repo.DefaultPlaylistRepository
+import com.player.quartet.data.repo.DefaultSettingsRepository
 import com.player.quartet.data.repo.MusicRepository
 import com.player.quartet.data.repo.PlaylistRepository
+import com.player.quartet.data.repo.SettingsRepository
 import com.player.quartet.playback.DefaultPlayerController
 import com.player.quartet.playback.MediaItemMapper
 import com.player.quartet.playback.PlayerController
@@ -28,6 +30,8 @@ class AppContainer(context: Context) {
         playlistDao = database.playlistDao(),
         musicRepository = musicRepository,
     )
+
+    val settingsRepository: SettingsRepository = DefaultSettingsRepository.create(appContext)
 
     val mediaItemMapper = MediaItemMapper()
 
