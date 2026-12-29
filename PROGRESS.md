@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 2 IN PROGRESS
+## Current Status: Phase 2 COMPLETE (Waiting for User Approval to Start Phase 3)
 
-> **CLI Agent Handoff Notice**: Phase 1 is complete and approved. Currently executing Phase 2 (Background Playback, Media3 Session, Local Album Art & Mini Player).
+> **CLI Agent Handoff Notice**: Phase 2 is complete and verified (`assembleDebug`, `test`, and zero `INTERNET` permission in merged manifest). Do **NOT** start Phase 3 until the user approves proceeding.
 
 ---
 
@@ -58,14 +58,14 @@
 - [x] Build initial `LibraryScreen` & `LibraryViewModel` song list (handling loading, empty, error states)
 - [x] Build, verify no `INTERNET` permission, run unit tests (`.\gradlew.bat test`), update `PROGRESS.md`, and **STOP**
 
-### Phase 2 — Background Playback & Mini Player (`IN PROGRESS`)
-- [ ] Add verified Media3 (`media3-exoplayer`, `media3-session`) and Coil dependencies (ensure zero `INTERNET` permission in merged manifest)
-- [ ] Declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, and `PlaybackService` in `AndroidManifest.xml`
-- [ ] Implement `MediaItemMapper` and `PlayerState`
-- [ ] Implement `PlaybackService` (`ExoPlayer` audio focus, becoming noisy, wake mode, `onAddMediaItems` / `onSetMediaItems` URI rebuild, `onTaskRemoved`, clean `onDestroy`)
-- [ ] Implement `PlayerController` (async `MediaController`, `Player.Listener`, ~500 ms position polling only while playing & UI visible)
-- [ ] Wire tap-to-play in `LibraryScreen` and add persistent bottom `MiniPlayer` with local Coil `AlbumArt`
-- [ ] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
+### Phase 2 — Background Playback & Mini Player (`DONE`)
+- [x] Add verified Media3 (`media3-exoplayer`, `media3-session`) and Coil dependencies (ensure zero `INTERNET` permission in merged manifest)
+- [x] Declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK`, and `PlaybackService` in `AndroidManifest.xml`
+- [x] Implement `MediaItemMapper` and `PlayerState`
+- [x] Implement `PlaybackService` (`ExoPlayer` audio focus, becoming noisy, wake mode, `onAddMediaItems` / `onSetMediaItems` URI rebuild, `onTaskRemoved`, clean `onDestroy`)
+- [x] Implement `PlayerController` (async `MediaController`, `Player.Listener`, ~500 ms position polling only while playing & UI visible)
+- [x] Wire tap-to-play in `LibraryScreen` and add persistent bottom `MiniPlayer` with local Coil `AlbumArt`
+- [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
 ### Phase 3 — Now Playing, Transport Modes & Search (`PENDING`)
 - [ ] Add verified `navigation-compose` dependency
