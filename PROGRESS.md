@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 5 IN PROGRESS
+## Current Status: Phase 5 COMPLETE (Waiting for User Approval to Start Phase 6)
 
-> **CLI Agent Handoff Notice**: Phase 4 is complete and approved. Currently executing Phase 5 (DataStore Queue Persistence & Media3 Playback Resumption).
+> **CLI Agent Handoff Notice**: Phase 5 is complete and verified (`assembleDebug`, `test`, and zero `INTERNET` permission in merged manifest). Do **NOT** start Phase 6 until the user approves proceeding.
 
 ---
 
@@ -81,11 +81,11 @@
 - [x] Build Playlists tab in `LibraryScreen` (create, rename, delete) and `PlaylistScreen` / `PlaylistViewModel` (list, add unique songs, remove, drag-and-drop reorder)
 - [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
-### Phase 5 — Save & Restore Queue (`IN PROGRESS`)
-- [ ] Add verified `datastore-preferences` (`1.2.1`) dependency
-- [ ] Implement `SettingsRepository` (`queueSongIds`, `currentIndex`, `positionMs`, `shuffle`, `repeatMode`)
-- [ ] Persist playback state changes and implement restore + Media3 `onPlaybackResumption` (restored paused at last song & position)
-- [ ] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
+### Phase 5 — Save & Restore Queue (`DONE`)
+- [x] Add verified `datastore-preferences` (`1.2.1`) dependency
+- [x] Implement `SettingsRepository` (`queueSongIds`, `currentIndex`, `positionMs`, `shuffle`, `repeatMode`)
+- [x] Persist playback state changes and implement restore + Media3 `onPlaybackResumption` (restored paused at last song & position)
+- [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
 ### Phase 6 — Tests, Dark Theme, App Icon & README (`PENDING`)
 - [ ] Add verified `kotlinx-coroutines-test` dependency
