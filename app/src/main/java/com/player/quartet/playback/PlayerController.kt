@@ -61,10 +61,7 @@ class DefaultPlayerController(
 
     override fun connect() {
         if (controllerFuture != null) return
-        val sessionToken = SessionToken(
-            appContext,
-            ComponentName(appContext, PlaybackService::class.java),
-        )
+        val sessionToken = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
         val future = MediaController.Builder(appContext, sessionToken).buildAsync()
         controllerFuture = future
         future.addListener(
@@ -121,13 +118,8 @@ class DefaultPlayerController(
         }
     }
 
-    override fun seekToNext() {
-        controller?.seekToNext()
-    }
-
-    override fun seekToPrevious() {
-        controller?.seekToPrevious()
-    }
+    override fun seekToNext() { controller?.seekToNext() }
+    override fun seekToPrevious() { controller?.seekToPrevious() }
 
     override fun seekTo(positionMs: Long) {
         val clamped = positionMs.coerceAtLeast(0L)

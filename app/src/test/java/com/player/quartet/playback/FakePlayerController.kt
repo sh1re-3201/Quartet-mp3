@@ -12,7 +12,8 @@ class FakePlayerController : PlayerController {
 
     var connectCalls = 0
     var releaseCalls = 0
-    var uiVisible = false
+    var isUiVisible = false
+        private set
     private var currentIndex = -1
 
     override fun connect() {
@@ -20,7 +21,7 @@ class FakePlayerController : PlayerController {
     }
 
     override fun setUiVisible(visible: Boolean) {
-        uiVisible = visible
+        isUiVisible = visible
     }
 
     override fun playQueue(songs: List<Song>, startIndex: Int) {
