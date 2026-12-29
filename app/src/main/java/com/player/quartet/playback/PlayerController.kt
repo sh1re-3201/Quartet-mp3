@@ -26,6 +26,7 @@ interface PlayerController {
     fun connect()
     fun setUiVisible(visible: Boolean)
     fun playQueue(songs: List<Song>, startIndex: Int = 0)
+    fun shufflePlayQueue(songs: List<Song>)
     fun togglePlayPause()
     fun seekToNext()
     fun seekToPrevious()
@@ -91,21 +92,26 @@ class DefaultPlayerController(
     }
 
     override fun playQueue(songs: List<Song>, startIndex: Int) {
+        startQueue(songs, startIndex, enableShuffle = null)
+    }
+
+    override fun shufflePlayQueue(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        startQueue(songs, songs.indices.random(), enableShuffle = true)
+    }
+
+    private fun startQueue(songs: List<Song>, startIndex: Int, enableShuffle: Boolean?) {
         if (songs.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
         val items = songs.map(mapper::toMediaItem)
-        val action: (MediaController) -> Unit = { mediaController ->
-            mediaController.setMediaItems(items, safeIndex, 0L)
-            mediaController.prepare()
-            mediaController.play()
+        val action: (MediaController) -> Unit = { mc ->
+            if (enableShuffle != null) mc.shuffleModeEnabled = enableShuffle
+            mc.setMediaItems(items, safeIndex, 0L)
+            mc.prepare()
+            mc.play()
         }
         val active = controller
-        if (active != null) {
-            action(active)
-        } else {
-            pendingAction = action
-            connect()
-        }
+        if (active != null) action(active) else { pendingAction = action; connect() }
     }
 
     override fun togglePlayPause() {
@@ -127,13 +133,8 @@ class DefaultPlayerController(
         _state.update { it.copy(positionMs = clamped) }
     }
 
-    override fun toggleShuffle() {
-        controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
-    }
-
-    override fun cycleRepeatMode() {
-        controller?.let { it.repeatMode = _state.value.repeatMode.nextInCycle().toMedia3() }
-    }
+    override fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+    override fun cycleRepeatMode() { controller?.let { it.repeatMode = _state.value.repeatMode.nextInCycle().toMedia3() } }
 
     override fun release() {
         pollingJob?.cancel()
