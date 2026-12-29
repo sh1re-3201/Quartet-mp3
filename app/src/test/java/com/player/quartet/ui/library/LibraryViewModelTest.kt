@@ -3,6 +3,7 @@ package com.player.quartet.ui.library
 import android.net.TestUri
 import com.player.quartet.data.model.Song
 import com.player.quartet.data.repo.MusicRepository
+import com.player.quartet.playback.FakePlayerController
 import com.player.quartet.ui.components.formatDuration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,8 +32,7 @@ class LibraryViewModelTest {
 
     @Test
     fun initialState_isLoadingBeforeFirstEmission() = runTest {
-        val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo)
+        val viewModel = LibraryViewModel(FakeMusicRepository(), FakePlayerController())
 
         val state = viewModel.uiState.value
         assertTrue(state.isLoading)
@@ -43,7 +43,7 @@ class LibraryViewModelTest {
     @Test
     fun observeSongs_emitsLoadedSongs() = runTest {
         val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo)
+        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
         val songs = listOf(sampleSong(1L, "Midnight Drive"), sampleSong(2L, "Violet Rain"))
 
         fakeRepo.emit(songs)
@@ -57,7 +57,7 @@ class LibraryViewModelTest {
     @Test
     fun observeSongs_emitsEmptyState() = runTest {
         val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo)
+        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
 
         fakeRepo.emit(emptyList())
 
@@ -70,7 +70,7 @@ class LibraryViewModelTest {
     @Test
     fun observeSongs_updatesReactivelyOnSubsequentEmission() = runTest {
         val fakeRepo = FakeMusicRepository()
-        val viewModel = LibraryViewModel(fakeRepo)
+        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
         val first = listOf(sampleSong(1L, "Track One"))
         val second = listOf(sampleSong(1L, "Track One"), sampleSong(2L, "Track Two"))
 
@@ -84,11 +84,10 @@ class LibraryViewModelTest {
     @Test
     fun observeSongs_errorThenRetryRecoversToSongs() = runTest {
         val fakeRepo = FakeMusicRepository(errorToThrow = SecurityException("Permission denied"))
-        val viewModel = LibraryViewModel(fakeRepo)
+        val viewModel = LibraryViewModel(fakeRepo, FakePlayerController())
 
-        val errorState = viewModel.uiState.value
-        assertFalse(errorState.isLoading)
-        assertEquals("Permission denied", errorState.errorMessage)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals("Permission denied", viewModel.uiState.value.errorMessage)
 
         val recovered = listOf(sampleSong(42L, "After Grant"))
         fakeRepo.errorToThrow = null
@@ -99,6 +98,28 @@ class LibraryViewModelTest {
         assertFalse(recoveredState.isLoading)
         assertNull(recoveredState.errorMessage)
         assertEquals(recovered, recoveredState.songs)
+    }
+
+    @Test
+    fun playbackActions_delegateToPlayerController() = runTest {
+        val fakeRepo = FakeMusicRepository()
+        val fakePlayer = FakePlayerController()
+        val viewModel = LibraryViewModel(fakeRepo, fakePlayer)
+        val first = sampleSong(1L, "First")
+        val second = sampleSong(2L, "Second")
+        val third = sampleSong(3L, "Third")
+        fakeRepo.emit(listOf(first, second, third))
+
+        viewModel.onSongClick(second)
+        assertEquals(second, viewModel.playerState.value.currentSong)
+        assertEquals(listOf(first, second, third), viewModel.playerState.value.queue)
+        assertTrue(viewModel.playerState.value.isPlaying)
+
+        viewModel.onTogglePlayPause()
+        assertFalse(viewModel.playerState.value.isPlaying)
+
+        viewModel.onSkipNext()
+        assertEquals(third, viewModel.playerState.value.currentSong)
     }
 
     @Test
@@ -120,11 +141,7 @@ class LibraryViewModelTest {
 
         override fun observeSongs(): Flow<List<Song>> {
             val error = errorToThrow
-            return if (error != null) {
-                flow { throw error }
-            } else {
-                updates
-            }
+            return if (error != null) flow { throw error } else updates
         }
 
         override suspend fun getSongs(): List<Song> = emptyList()
