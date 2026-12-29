@@ -87,16 +87,8 @@ fun LibraryScreen(
                 containerColor = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.primary,
             ) {
-                Tab(
-                    selected = uiState.selectedTab == LibraryTab.SONGS,
-                    onClick = { onSelectTab(LibraryTab.SONGS) },
-                    text = { Text("Songs") },
-                )
-                Tab(
-                    selected = uiState.selectedTab == LibraryTab.PLAYLISTS,
-                    onClick = { onSelectTab(LibraryTab.PLAYLISTS) },
-                    text = { Text("Playlists") },
-                )
+                Tab(uiState.selectedTab == LibraryTab.SONGS, { onSelectTab(LibraryTab.SONGS) }, text = { Text("Songs") })
+                Tab(uiState.selectedTab == LibraryTab.PLAYLISTS, { onSelectTab(LibraryTab.PLAYLISTS) }, text = { Text("Playlists") })
             }
             if (uiState.selectedTab == LibraryTab.SONGS) {
                 SongsTabBody(uiState, playerState, onRetry, onSongClick, onSearchQueryChange, onClearSearch)

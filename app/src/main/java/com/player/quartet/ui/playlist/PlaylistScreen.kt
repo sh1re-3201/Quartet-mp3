@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,7 +95,7 @@ fun PlaylistScreen(
                 )
                 if (playlist != null) {
                     IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Rounded.PlaylistAdd, contentDescription = "Add songs", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Add songs", tint = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = { showRenameDialog = true }) {
                         Icon(Icons.Rounded.Edit, contentDescription = "Rename playlist")
