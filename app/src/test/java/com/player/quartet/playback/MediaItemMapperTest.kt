@@ -88,7 +88,7 @@ class MediaItemMapperTest {
     }
 
     @Test
-    fun toSong_usesFallbacksForBlankMetadata_andClampsNegativeDuration() {
+    fun toSong_usesFallbacksForBlankMetadata_andClampsNegativeSongDuration() {
         val blank = MediaItem.Builder()
             .setMediaId("12")
             .setUri(TestUri("content://media/external/audio/media/12"))
@@ -97,7 +97,6 @@ class MediaItemMapperTest {
                     .setTitle("   ")
                     .setArtist("")
                     .setAlbumTitle(" ")
-                    .setDurationMs(-100L)
                     .build(),
             )
             .build()
@@ -108,6 +107,17 @@ class MediaItemMapperTest {
         assertEquals("Unknown Album", song?.album)
         assertEquals(0L, song?.durationMs)
         assertEquals(blank.localConfiguration?.uri, mapper.resolveForPlayback(blank).localConfiguration?.uri)
+
+        val negativeDurationSong = Song(
+            id = 13L,
+            title = "Short",
+            artist = "Artist",
+            album = "Album",
+            albumId = 0L,
+            durationMs = -100L,
+            contentUri = TestUri("content://media/external/audio/media/13"),
+        )
+        assertEquals(0L, mapper.toMediaItem(negativeDurationSong).mediaMetadata.durationMs)
     }
 
     @Test
