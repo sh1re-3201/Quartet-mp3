@@ -12,31 +12,46 @@ import com.player.quartet.data.repo.SettingsRepository
 import com.player.quartet.playback.DefaultPlayerController
 import com.player.quartet.playback.MediaItemMapper
 import com.player.quartet.playback.PlayerController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
-    private val database: AppDatabase = AppDatabase.build(appContext)
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val mediaStoreDataSource = MediaStoreDataSource(
-        contentResolver = appContext.contentResolver,
-    )
+    private val database: AppDatabase by lazy { AppDatabase.build(appContext) }
 
-    val musicRepository: MusicRepository = DefaultMusicRepository(
-        mediaSource = mediaStoreDataSource,
-    )
+    private val mediaStoreDataSource by lazy {
+        MediaStoreDataSource(contentResolver = appContext.contentResolver)
+    }
 
-    val playlistRepository: PlaylistRepository = DefaultPlaylistRepository(
-        playlistDao = database.playlistDao(),
-        musicRepository = musicRepository,
-    )
+    val musicRepository: MusicRepository by lazy {
+        DefaultMusicRepository(
+            mediaSource = mediaStoreDataSource,
+            shareScope = appScope,
+        )
+    }
 
-    val settingsRepository: SettingsRepository = DefaultSettingsRepository.create(appContext)
+    val playlistRepository: PlaylistRepository by lazy {
+        DefaultPlaylistRepository(
+            playlistDao = database.playlistDao(),
+            musicRepository = musicRepository,
+        )
+    }
+
+    val settingsRepository: SettingsRepository by lazy {
+        DefaultSettingsRepository.create(appContext)
+    }
 
     val mediaItemMapper = MediaItemMapper()
 
-    val playerController: PlayerController = DefaultPlayerController(
-        context = appContext,
-        mapper = mediaItemMapper,
-    )
+    val playerController: PlayerController by lazy {
+        DefaultPlayerController(
+            context = appContext,
+            mapper = mediaItemMapper,
+        )
+    }
 }

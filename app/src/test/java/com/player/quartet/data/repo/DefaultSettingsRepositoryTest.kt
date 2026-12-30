@@ -1,6 +1,10 @@
 package com.player.quartet.data.repo
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.player.quartet.playback.RepeatMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -97,5 +101,24 @@ class DefaultSettingsRepositoryTest {
         val saved = repository.getSnapshot()
         assertEquals(0, saved.currentIndex)
         assertEquals(0L, saved.positionMs)
+    }
+
+    @Test
+    fun malformedQueueIds_normalizesIndexAndPositionToZero() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { tempFolder.newFile("malformed_playback.preferences_pb") },
+        )
+        dataStore.edit { prefs ->
+            prefs[stringPreferencesKey("queue_song_ids")] = "abc, ,xyz"
+            prefs[intPreferencesKey("current_index")] = 3
+            prefs[longPreferencesKey("position_ms")] = 19_000L
+        }
+        val repository = DefaultSettingsRepository(dataStore)
+
+        val snapshot = repository.getSnapshot()
+        assertTrue(snapshot.queueSongIds.isEmpty())
+        assertEquals(0, snapshot.currentIndex)
+        assertEquals(0L, snapshot.positionMs)
     }
 }

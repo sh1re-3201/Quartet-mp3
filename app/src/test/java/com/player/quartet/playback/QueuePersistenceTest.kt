@@ -80,6 +80,23 @@ class QueuePersistenceTest {
     }
 
     @Test
+    fun restoresCorrectOccurrence_whenQueueContainsDuplicateSongIds() {
+        val s10 = sampleSong(10L, "Ten")
+        val s20 = sampleSong(20L, "Twenty")
+        val snapshot = PlaybackSnapshot(
+            queueSongIds = listOf(10L, 20L, 10L),
+            currentIndex = 2,
+            positionMs = 9_500L,
+        )
+
+        val restored = resolveRestoredQueue(snapshot, listOf(s10, s20))
+
+        assertEquals(listOf(s10, s20, s10), restored?.songs)
+        assertEquals(2, restored?.startIndex)
+        assertEquals(9_500L, restored?.startPositionMs)
+    }
+
+    @Test
     fun returnsNull_whenQueueEmptyOrAllSavedSongsDeleted() {
         val s1 = sampleSong(1L, "One")
         assertNull(resolveRestoredQueue(PlaybackSnapshot(queueSongIds = emptyList()), listOf(s1)))

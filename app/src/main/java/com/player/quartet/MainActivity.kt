@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.player.quartet.ui.nav.AppNavHost
 import com.player.quartet.ui.permission.AudioPermissionGate
 import com.player.quartet.ui.theme.QuartetTheme
@@ -26,28 +27,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             QuartetTheme {
                 AudioPermissionGate(onOpenSettings = ::openAppSettings) {
+                    LifecycleStartEffect(Unit) {
+                        container.playerController.connect()
+                        container.playerController.setUiVisible(true)
+                        onStopOrDispose {
+                            container.playerController.setUiVisible(false)
+                            if (!isChangingConfigurations) {
+                                container.playerController.release()
+                            }
+                        }
+                    }
                     AppNavHost(container = container)
                 }
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        container.playerController.connect()
-        container.playerController.setUiVisible(true)
-    }
-
-    override fun onStop() {
-        container.playerController.setUiVisible(false)
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        if (isFinishing) {
-            container.playerController.release()
-        }
-        super.onDestroy()
     }
 
     private fun openAppSettings() {

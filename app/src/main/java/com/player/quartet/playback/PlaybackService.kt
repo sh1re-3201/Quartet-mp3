@@ -19,6 +19,7 @@ import com.google.common.util.concurrent.SettableFuture
 import com.player.quartet.App
 import com.player.quartet.MainActivity
 import com.player.quartet.ui.permission.requiredAudioPermission
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,6 +58,7 @@ class PlaybackService : MediaSessionService() {
                     requiredAudioPermission(),
                 ) == PackageManager.PERMISSION_GRANTED
             },
+            ioScope = container.ioScope,
         ).also { helper -> helper.attachToPlayer(player) }
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
@@ -83,10 +85,11 @@ class PlaybackService : MediaSessionService() {
         if (player == null ||
             !player.playWhenReady ||
             player.mediaItemCount == 0 ||
-            player.playbackState == Player.STATE_ENDED
+            player.playbackState == Player.STATE_ENDED ||
+            player.playbackState == Player.STATE_IDLE
         ) {
             player?.let { persistenceHelper?.flushSnapshot(it) }
-            stopSelf()
+            pauseAllPlayersAndStopSelf()
         }
     }
 
@@ -110,8 +113,14 @@ class PlaybackService : MediaSessionService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>,
-        ): ListenableFuture<List<MediaItem>> =
-            Futures.immediateFuture(mediaItems.map(mediaItemMapper::resolveForPlayback))
+        ): ListenableFuture<List<MediaItem>> {
+            val resolved = mediaItems.map(mediaItemMapper::resolveForPlayback)
+            return if (resolved.any { it.localConfiguration?.uri == null }) {
+                Futures.immediateFailedFuture(UnsupportedOperationException("Unresolvable mediaId"))
+            } else {
+                Futures.immediateFuture(resolved)
+            }
+        }
 
         @OptIn(UnstableApi::class)
         override fun onSetMediaItems(
@@ -120,14 +129,16 @@ class PlaybackService : MediaSessionService() {
             mediaItems: List<MediaItem>,
             startIndex: Int,
             startPositionMs: Long,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            Futures.immediateFuture(
-                MediaSession.MediaItemsWithStartPosition(
-                    mediaItems.map(mediaItemMapper::resolveForPlayback),
-                    startIndex,
-                    startPositionMs,
-                ),
-            )
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val resolved = mediaItems.map(mediaItemMapper::resolveForPlayback)
+            return if (resolved.any { it.localConfiguration?.uri == null }) {
+                Futures.immediateFailedFuture(UnsupportedOperationException("Unresolvable mediaId"))
+            } else {
+                Futures.immediateFuture(
+                    MediaSession.MediaItemsWithStartPosition(resolved, startIndex, startPositionMs),
+                )
+            }
+        }
 
         @OptIn(UnstableApi::class)
         override fun onPlaybackResumption(
@@ -142,11 +153,18 @@ class PlaybackService : MediaSessionService() {
                 return future
             }
             serviceScope.launch {
-                val restored = helper.loadResumptionItems(mediaSession.player)
-                if (restored != null) {
-                    future.set(restored)
-                } else {
-                    future.setException(IllegalStateException("No saved queue to resume"))
+                try {
+                    val restored = helper.loadResumptionItems(mediaSession.player, isForPlayback)
+                    if (restored != null) {
+                        future.set(restored)
+                    } else {
+                        future.setException(IllegalStateException("No saved queue to resume"))
+                    }
+                } catch (e: CancellationException) {
+                    future.cancel(false)
+                    throw e
+                } catch (t: Throwable) {
+                    future.setException(t)
                 }
             }
             return future

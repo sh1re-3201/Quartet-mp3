@@ -33,9 +33,11 @@ enum class RepeatMode {
 data class PlayerState(
     val currentSong: Song? = null,
     val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val shuffle: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val queue: List<Song> = emptyList(),
+    val errorMessage: String? = null,
 )

@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
@@ -37,21 +38,33 @@ class MediaStoreDataSource(
             }
         }
 
-        contentResolver.registerContentObserver(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            true,
-            observer,
-        )
+        try {
+            contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                true,
+                observer,
+            )
+        } catch (e: SecurityException) {
+            trigger.close()
+            close(e)
+            return@callbackFlow
+        }
 
         val queryJob = launch {
+            var isFirst = true
             for (signal in trigger) {
+                if (!isFirst) {
+                    delay(OBSERVER_DEBOUNCE_MS)
+                    trigger.tryReceive()
+                }
+                isFirst = false
                 send(querySongs())
             }
         }
 
         awaitClose {
             queryJob.cancel()
-            contentResolver.unregisterContentObserver(observer)
+            runCatching { contentResolver.unregisterContentObserver(observer) }
             trigger.close()
         }
     }
@@ -74,7 +87,7 @@ class MediaStoreDataSource(
         )
         // IS_MUSIC != 0 returns all typical music formats indexed by MediaStore
         // (MP3, FLAC, M4A/AAC, WAV, OGG, OPUS, etc.).
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 0"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
         val songs = mutableListOf<Song>()
@@ -129,6 +142,7 @@ class MediaStoreDataSource(
     }
 
     private companion object {
+        const val OBSERVER_DEBOUNCE_MS = 300L
         const val UNKNOWN_TITLE = "Unknown Title"
         const val UNKNOWN_ARTIST = "Unknown Artist"
         const val UNKNOWN_ALBUM = "Unknown Album"

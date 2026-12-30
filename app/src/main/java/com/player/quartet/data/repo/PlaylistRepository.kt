@@ -92,6 +92,6 @@ class DefaultPlaylistRepository(
     }
 
     override suspend fun reorderPlaylistSongs(playlistId: Long, orderedSongIds: List<Long>) {
-        playlistDao.replacePlaylistSongs(playlistId, orderedSongIds.distinct())
+        playlistDao.reorderPlaylistSongs(playlistId, orderedSongIds)
     }
 }

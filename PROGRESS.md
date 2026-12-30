@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: ALL PHASES (0–6) COMPLETE
+## Current Status: REMEDIATION PHASE 1 COMPLETE (Phases 2–3 PENDING)
 
-> **Completion Notice**: Quartet is feature-complete across Phases 0–6, passing `clean assembleDebug test` with zero warnings and zero `INTERNET` permissions in the merged manifest.
+> **Status Notice**: Original roadmap Phases 0–6 are complete. Audit remediation Phase 1 (playback lifecycle, persistence, data layer, local album art, and manifest hardening) is complete and verified; Phases 2 and 3 remain pending user approval.
 
 ---
 
@@ -92,3 +92,26 @@
 - [x] Expand unit test coverage (`MediaItemMapper`, `SettingsRepository`, `QueuePersistenceHelper`, ViewModels)
 - [x] Finalize dark launch theme, typography, Media3 3-arg `onPlaybackResumption`, custom vector app icon, and `README.md`
 - [x] Run `.\gradlew.bat clean assembleDebug test`, verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
+
+---
+
+## Audit Remediation Phases
+
+### Remediation Phase 1 — Playback, Data Layer, Local Album Art & Lifecycle (`DONE`)
+- [x] Set `android:allowBackup="false"`, remove boilerplate backup XMLs, and add `values-v31/themes.xml` dark splash background
+- [x] Add local-only Coil 3 `LocalAlbumArtFetcher.kt` (`AlbumArtRequest`, `loadThumbnail` API 29+, legacy URI + `MediaMetadataRetriever` API 26–28) and register in `App.kt`
+- [x] Make `AppContainer` dependencies `by lazy` with `appScope`/`ioScope`, and bind `PlayerController` via `LifecycleStartEffect` inside `AudioPermissionGate`'s granted branch
+- [x] Harden `MediaStoreDataSource` (`DURATION > 0`, 300ms debounce, `SecurityException` guard) and share `DefaultMusicRepository.observeSongs()` with generation-aware `refresh()`
+- [x] Add `playlistExists()` FK guard, `id DESC` tie-breaker, and non-destructive `reorderPlaylistSongs()` in `PlaylistDao` / `PlaylistRepository`
+- [x] Back `SettingsRepository` with singleton `preferencesDataStore` + `ReplaceFileCorruptionHandler`, catch `IOException` on edits, and normalize empty queue state
+- [x] Harden `PlayerState`, `PlayerController` (disconnect recovery, `STATE_ENDED` replay, `shufflePlayQueue` full order, clamped `seekTo`, buffering/error state), `QueuePersistenceHelper` (sync-only `isRestoring`, `isForPlayback`, `Mutex`, `hasFlushed`, duplicate-ID safe restore), and `PlaybackService` (`STATE_IDLE` stop, null-URI rejection, `try/catch` resumption)
+- [x] Upgrade Phase 1 unit tests (`DefaultPlaylistRepositoryTest`, `QueuePersistenceTest`, `QueuePersistenceHelperTest`, `DefaultSettingsRepositoryTest`, `DefaultMusicRepositoryTest`)
+- [x] Verified `.\gradlew.bat assembleDebug test`, 0 `INTERNET` permissions, `allowBackup="false"`, and all `app/src/main` files <= 200 lines
+
+### Remediation Phase 2 — UI, Drag-Reorder, Insets, Screen States & ViewModel Tests (`PENDING`)
+- [ ] Fix `ReorderableSongList` orphaned state/stale closures, layout-lag swaps, index-0 anchor, auto-scroll, and active indicator
+- [ ] Add `observePlaylists()` error/loading/retry handling, `PlaylistViewModel.retry()`, `AddSongsDialog` / `LibraryScreen` insets, `NowPlayingScreen` landscape & error/buffering states, `PermissionScreen` UX, `AppNavHost` lifecycle guard, `AlbumArt` request wiring & TalkBack fix, and ViewModel regression tests
+
+### Remediation Phase 3 — Release Config, Hygiene & Docs Cleanup (`PENDING`)
+- [ ] Clean up release R8 `packageScope` and `rules.keep`, verify `assembleRelease`
+- [ ] Remove stale `ExampleInstrumentedTest.kt`, unused `colors.xml` entries, trailing whitespace, and hardcoded path in `README.md`

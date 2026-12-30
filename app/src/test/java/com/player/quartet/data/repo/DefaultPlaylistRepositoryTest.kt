@@ -89,8 +89,40 @@ class DefaultPlaylistRepositoryTest {
         assertEquals(listOf(s3, s2), repo.observePlaylistDetail(id).first()?.songs)
     }
 
+    @Test
+    fun reorderPlaylistSongs_preservesMissingMediaStoreIds() = runTest {
+        val dao = FakePlaylistDao()
+        val s1 = sampleSong(1L, "One")
+        val s2 = sampleSong(2L, "Two")
+        val sMissing = sampleSong(999L, "Unmounted")
+        val musicRepo = InMemoryMusicRepository(listOf(s1, s2))
+        val repo = DefaultPlaylistRepository(dao, musicRepo)
+
+        val id = repo.createPlaylist("SD Card Mix")
+        repo.addSongsToPlaylist(id, listOf(1L, 999L, 2L))
+        repo.reorderPlaylistSongs(id, listOf(2L, 1L))
+
+        assertEquals(listOf(2L, 1L, 999L), dao.getSongIdsForPlaylist(id))
+        musicRepo.emit(listOf(s1, s2, sMissing))
+        assertEquals(listOf(s2, s1, sMissing), repo.observePlaylistDetail(id).first()?.songs)
+    }
+
+    @Test
+    fun addAndReorderOnDeletedPlaylist_noOpWithoutConstraintCrash() = runTest {
+        val dao = FakePlaylistDao()
+        val repo = DefaultPlaylistRepository(dao, InMemoryMusicRepository(listOf(sampleSong(1L, "One"))))
+
+        val id = repo.createPlaylist("Temp")
+        repo.deletePlaylist(id)
+
+        repo.addSongsToPlaylist(id, listOf(1L))
+        repo.reorderPlaylistSongs(id, listOf(1L))
+        assertTrue(dao.getSongIdsForPlaylist(id).isEmpty())
+    }
+
     private class InMemoryMusicRepository(songs: List<Song>) : MusicRepository {
         private val flow = MutableStateFlow(songs)
+        fun emit(songs: List<Song>) { flow.value = songs }
         override fun observeSongs(): Flow<List<Song>> = flow
         override suspend fun getSongs(): List<Song> = flow.value
     }
@@ -101,7 +133,12 @@ class DefaultPlaylistRepositoryTest {
         private val entries = MutableStateFlow<List<PlaylistSongEntity>>(emptyList())
 
         override fun observePlaylists(): Flow<List<PlaylistEntity>> =
-            playlists.map { it.sortedByDescending { entity -> entity.createdAt } }
+            playlists.map {
+                it.sortedWith(compareByDescending<PlaylistEntity> { entity -> entity.createdAt }.thenByDescending { entity -> entity.id })
+            }
+
+        override suspend fun playlistExists(playlistId: Long): Boolean =
+            playlists.value.any { it.id == playlistId }
 
         override fun observePlaylistById(playlistId: Long): Flow<PlaylistEntity?> =
             playlists.map { list -> list.firstOrNull { it.id == playlistId } }
@@ -135,7 +172,20 @@ class DefaultPlaylistRepositoryTest {
         }
 
         override suspend fun insertPlaylistSongs(items: List<PlaylistSongEntity>) {
-            entries.value = entries.value + items
+            val updated = entries.value.toMutableList()
+            for (item in items) {
+                check(playlists.value.any { it.id == item.playlistId }) {
+                    "FOREIGN KEY constraint failed for playlistId=${item.playlistId}"
+                }
+                check(updated.none { it.playlistId == item.playlistId && it.position == item.position }) {
+                    "PRIMARY KEY constraint failed for (${item.playlistId}, ${item.position})"
+                }
+                check(updated.none { it.playlistId == item.playlistId && it.songId == item.songId }) {
+                    "UNIQUE constraint failed for (${item.playlistId}, ${item.songId})"
+                }
+                updated.add(item)
+            }
+            entries.value = updated
         }
     }
 

@@ -41,7 +41,6 @@ class DefaultPlayerController(
     private val mapper: MediaItemMapper = MediaItemMapper(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : PlayerController {
-
     private val appContext = context.applicationContext
     private val _state = MutableStateFlow(PlayerState())
     override val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -54,142 +53,144 @@ class DefaultPlayerController(
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            val rebuildQueue = events.contains(Player.EVENT_TIMELINE_CHANGED) ||
+            val rebuild = events.contains(Player.EVENT_TIMELINE_CHANGED) ||
                 _state.value.queue.size != player.mediaItemCount
-            syncState(player, rebuildQueue = rebuildQueue)
+            syncState(player, rebuildQueue = rebuild)
         }
     }
 
+    private val controllerListener = object : MediaController.Listener {
+        override fun onDisconnected(mc: MediaController) {
+            if (controller === mc || controller == null) {
+                stopPolling()
+                controller = null
+                controllerFuture = null
+                _state.update { it.copy(isPlaying = false, isBuffering = false) }
+            }
+        }
+    }
+
+    private fun connected(): MediaController? = controller?.takeIf { it.isConnected }
+
     override fun connect() {
+        if (controller?.isConnected == false) {
+            controller?.removeListener(playerListener)
+            controller = null
+            controllerFuture?.let(MediaController::releaseFuture)
+            controllerFuture = null
+        }
         if (controllerFuture != null) return
-        val sessionToken = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-        val future = MediaController.Builder(appContext, sessionToken).buildAsync()
+        val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
+        val future = MediaController.Builder(appContext, token).setListener(controllerListener).buildAsync()
         controllerFuture = future
-        future.addListener(
-            {
-                val mediaController = runCatching { future.get() }.getOrNull() ?: return@addListener
-                if (controllerFuture !== future) {
-                    MediaController.releaseFuture(future)
-                    return@addListener
-                }
-                controller = mediaController
-                mediaController.addListener(playerListener)
-                pendingAction?.invoke(mediaController)
-                pendingAction = null
-                syncState(mediaController, rebuildQueue = true)
-            },
-            ContextCompat.getMainExecutor(appContext),
-        )
+        future.addListener({
+            val mc = runCatching { future.get() }.getOrNull()
+            if (mc == null || controllerFuture !== future || !mc.isConnected) {
+                if (controllerFuture === future) controllerFuture = null
+                MediaController.releaseFuture(future)
+                return@addListener
+            }
+            controller = mc
+            mc.addListener(playerListener)
+            pendingAction?.invoke(mc)
+            pendingAction = null
+            syncState(mc, rebuildQueue = true)
+        }, ContextCompat.getMainExecutor(appContext))
     }
 
     override fun setUiVisible(visible: Boolean) {
         isUiVisible = visible
-        if (visible) {
-            controller?.let { syncState(it, rebuildQueue = false) }
-        } else {
-            updatePolling()
-        }
+        val active = connected()
+        if (visible && active != null) syncState(active, rebuildQueue = false) else updatePolling()
     }
 
-    override fun playQueue(songs: List<Song>, startIndex: Int) {
-        startQueue(songs, startIndex, enableShuffle = null)
-    }
-
+    override fun playQueue(songs: List<Song>, startIndex: Int) = startQueue(songs, startIndex, null)
     override fun shufflePlayQueue(songs: List<Song>) {
-        if (songs.isEmpty()) return
-        startQueue(songs, songs.indices.random(), enableShuffle = true)
+        if (songs.isNotEmpty()) startQueue(songs, C.INDEX_UNSET, true)
     }
 
     private fun startQueue(songs: List<Song>, startIndex: Int, enableShuffle: Boolean?) {
         if (songs.isEmpty()) return
-        val safeIndex = startIndex.coerceIn(0, songs.lastIndex)
+        val idx = if (startIndex == C.INDEX_UNSET) C.INDEX_UNSET else startIndex.coerceIn(0, songs.lastIndex)
+        val pos = if (idx == C.INDEX_UNSET) C.TIME_UNSET else 0L
         val items = songs.map(mapper::toMediaItem)
         val action: (MediaController) -> Unit = { mc ->
             if (enableShuffle != null) mc.shuffleModeEnabled = enableShuffle
-            mc.setMediaItems(items, safeIndex, 0L)
+            mc.setMediaItems(items, idx, pos)
             mc.prepare()
             mc.play()
         }
-        val active = controller
+        val active = connected()
         if (active != null) action(active) else { pendingAction = action; connect() }
     }
 
     override fun togglePlayPause() {
-        val active = controller ?: return
+        val active = connected() ?: return
         if (active.isPlaying) {
             active.pause()
         } else {
-            if (active.playbackState == Player.STATE_IDLE) active.prepare()
+            when (active.playbackState) {
+                Player.STATE_ENDED -> active.seekToDefaultPosition()
+                Player.STATE_IDLE -> active.prepare()
+            }
             active.play()
         }
     }
 
-    override fun seekToNext() { controller?.seekToNext() }
-    override fun seekToPrevious() { controller?.seekToPrevious() }
-
+    override fun seekToNext() { connected()?.seekToNext() }
+    override fun seekToPrevious() { connected()?.seekToPrevious() }
+    override fun toggleShuffle() { connected()?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+    override fun cycleRepeatMode() {
+        connected()?.let { it.repeatMode = _state.value.repeatMode.nextInCycle().toMedia3() }
+    }
     override fun seekTo(positionMs: Long) {
-        val clamped = positionMs.coerceAtLeast(0L)
-        controller?.seekTo(clamped)
+        val active = connected() ?: return
+        val dur = _state.value.durationMs
+        val clamped = if (dur > 0L) positionMs.coerceIn(0L, dur) else positionMs.coerceAtLeast(0L)
+        active.seekTo(clamped)
         _state.update { it.copy(positionMs = clamped) }
     }
-
-    override fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
-    override fun cycleRepeatMode() { controller?.let { it.repeatMode = _state.value.repeatMode.nextInCycle().toMedia3() } }
-
     override fun release() {
-        pollingJob?.cancel()
-        pollingJob = null
-        pendingAction = null
-        controller?.removeListener(playerListener)
-        controller = null
-        controllerFuture?.let { MediaController.releaseFuture(it) }
-        controllerFuture = null
+        stopPolling(); pendingAction = null
+        controller?.removeListener(playerListener); controller = null
+        controllerFuture?.let(MediaController::releaseFuture); controllerFuture = null
     }
-
     private fun syncState(player: Player, rebuildQueue: Boolean) {
         val queue = if (rebuildQueue) {
-            List(player.mediaItemCount) { index ->
-                mapper.toSong(player.getMediaItemAt(index))
-            }.filterNotNull()
-        } else {
-            _state.value.queue
-        }
+            List(player.mediaItemCount) { mapper.toSong(player.getMediaItemAt(it)) }.filterNotNull()
+        } else _state.value.queue
         val currentSong = player.currentMediaItem?.let(mapper::toSong)
-        val rawDuration = player.duration
-        val durationMs = if (rawDuration != C.TIME_UNSET && rawDuration > 0L) {
-            rawDuration
-        } else {
-            currentSong?.durationMs ?: 0L
-        }
+        val rawDur = player.duration
+        val dur = if (rawDur != C.TIME_UNSET && rawDur > 0L) rawDur else currentSong?.durationMs ?: 0L
         _state.value = PlayerState(
-            currentSong = currentSong,
-            isPlaying = player.isPlaying,
-            positionMs = player.currentPosition.coerceAtLeast(0L),
-            durationMs = durationMs,
-            shuffle = player.shuffleModeEnabled,
-            repeatMode = RepeatMode.fromMedia3(player.repeatMode),
-            queue = queue,
+            currentSong = currentSong, isPlaying = player.isPlaying,
+            isBuffering = player.playbackState == Player.STATE_BUFFERING,
+            positionMs = player.currentPosition.coerceAtLeast(0L), durationMs = dur,
+            shuffle = player.shuffleModeEnabled, repeatMode = RepeatMode.fromMedia3(player.repeatMode),
+            queue = queue, errorMessage = player.playerError?.let { PLAYBACK_ERROR_MESSAGE },
         )
         updatePolling()
     }
 
     private fun updatePolling() {
-        val shouldPoll = isUiVisible && controller?.isPlaying == true
-        if (shouldPoll && pollingJob == null) {
+        val shouldPoll = isUiVisible && connected()?.isPlaying == true
+        if (shouldPoll && pollingJob?.isActive != true) {
             pollingJob = scope.launch {
-                while (isActive) {
-                    delay(POSITION_POLL_INTERVAL_MS)
-                    val active = controller ?: break
-                    _state.update { it.copy(positionMs = active.currentPosition.coerceAtLeast(0L)) }
-                }
+                try {
+                    while (isActive) {
+                        delay(POSITION_POLL_INTERVAL_MS)
+                        val active = connected() ?: break
+                        _state.update { it.copy(positionMs = active.currentPosition.coerceAtLeast(0L)) }
+                    }
+                } finally { pollingJob = null }
             }
-        } else if (!shouldPoll) {
-            pollingJob?.cancel()
-            pollingJob = null
-        }
+        } else if (!shouldPoll) stopPolling()
     }
+
+    private fun stopPolling() { pollingJob?.cancel(); pollingJob = null }
 
     private companion object {
         const val POSITION_POLL_INTERVAL_MS = 500L
+        const val PLAYBACK_ERROR_MESSAGE = "Unable to play this audio file."
     }
 }

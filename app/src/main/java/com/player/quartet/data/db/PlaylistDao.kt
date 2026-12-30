@@ -10,8 +10,11 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PlaylistDao {
 
-    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC, id DESC")
     fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM playlists WHERE id = :playlistId)")
+    suspend fun playlistExists(playlistId: Long): Boolean
 
     @Query("SELECT * FROM playlists WHERE id = :playlistId")
     fun observePlaylistById(playlistId: Long): Flow<PlaylistEntity?>
@@ -42,6 +45,7 @@ interface PlaylistDao {
 
     @Transaction
     suspend fun replacePlaylistSongs(playlistId: Long, orderedSongIds: List<Long>) {
+        if (!playlistExists(playlistId)) return
         val distinctIds = orderedSongIds.distinct()
         deleteSongsForPlaylist(playlistId)
         if (distinctIds.isNotEmpty()) {
@@ -54,7 +58,20 @@ interface PlaylistDao {
     }
 
     @Transaction
+    suspend fun reorderPlaylistSongs(playlistId: Long, orderedVisibleSongIds: List<Long>) {
+        if (!playlistExists(playlistId)) return
+        val existing = getSongIdsForPlaylist(playlistId)
+        if (existing.isEmpty()) return
+        val existingSet = existing.toSet()
+        val validRequested = orderedVisibleSongIds.distinct().filter { it in existingSet }
+        val requestedSet = validRequested.toSet()
+        val preserved = existing.filter { it !in requestedSet }
+        replacePlaylistSongs(playlistId, validRequested + preserved)
+    }
+
+    @Transaction
     suspend fun addSongsToPlaylist(playlistId: Long, songIds: List<Long>) {
+        if (!playlistExists(playlistId)) return
         val merged = (getSongIdsForPlaylist(playlistId) + songIds).distinct()
         replacePlaylistSongs(playlistId, merged)
     }
