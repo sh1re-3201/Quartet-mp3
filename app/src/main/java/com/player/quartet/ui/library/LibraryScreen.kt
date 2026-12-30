@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +65,11 @@ fun LibraryScreen(
     onMiniPlayerClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var renameTarget by remember { mutableStateOf<PlaylistSummary?>(null) }
-    var deleteTarget by remember { mutableStateOf<PlaylistSummary?>(null) }
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var renameTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleteTargetId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val renameTarget = renameTargetId?.let { id -> uiState.playlists.firstOrNull { it.id == id } }
+    val deleteTarget = deleteTargetId?.let { id -> uiState.playlists.firstOrNull { it.id == id } }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -97,8 +100,11 @@ fun LibraryScreen(
                     playlists = uiState.playlists,
                     onOpenPlaylist = onOpenPlaylist,
                     onCreateClick = { showCreateDialog = true },
-                    onRenamePlaylist = { renameTarget = it },
-                    onDeletePlaylist = { deleteTarget = it },
+                    onRenamePlaylist = { renameTargetId = it.id },
+                    onDeletePlaylist = { deleteTargetId = it.id },
+                    isLoading = uiState.isPlaylistsLoading,
+                    errorMessage = uiState.playlistsErrorMessage,
+                    onRetry = onRetry,
                 )
             }
         }
@@ -109,14 +115,13 @@ fun LibraryScreen(
     }
     renameTarget?.let { target ->
         PlaylistNameDialog("Rename Playlist", "Save", target.name, { onRenamePlaylist(target.id, it) }) {
-            renameTarget = null
+            renameTargetId = null
         }
     }
     deleteTarget?.let { target ->
-        DeletePlaylistDialog(target.name, { onDeletePlaylist(target.id) }) { deleteTarget = null }
+        DeletePlaylistDialog(target.name, { onDeletePlaylist(target.id) }) { deleteTargetId = null }
     }
 }
-
 @Composable
 private fun LibraryHeader(uiState: LibraryUiState, onNewPlaylistClick: () -> Unit) {
     val subtitle = when (uiState.selectedTab) {
@@ -186,7 +191,7 @@ private fun SongsTabBody(
         uiState.errorMessage != null -> ErrorState(uiState.errorMessage, onRetry)
         uiState.songs.isEmpty() -> EmptyState("No songs found", "Add MP3, FLAC, M4A, WAV, or OGG files to your device to see them here.")
         uiState.filteredSongs.isEmpty() -> EmptyState("No matching songs", "Try searching for a different title or artist.", icon = Icons.Rounded.SearchOff)
-        else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+        else -> LazyColumn(modifier = Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(vertical = 8.dp)) {
             items(items = uiState.filteredSongs, key = { it.id }) { song ->
                 SongRow(song, { onSongClick(song) }, isCurrentSong = song.id == playerState.currentSong?.id, isPlaying = playerState.isPlaying)
             }

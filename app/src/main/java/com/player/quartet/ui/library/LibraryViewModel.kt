@@ -27,6 +27,8 @@ data class LibraryUiState(
     val songs: List<Song> = emptyList(),
     val filteredSongs: List<Song> = emptyList(),
     val playlists: List<PlaylistSummary> = emptyList(),
+    val isPlaylistsLoading: Boolean = true,
+    val playlistsErrorMessage: String? = null,
     val searchQuery: String = "",
     val errorMessage: String? = null,
 )
@@ -43,6 +45,7 @@ class LibraryViewModel(
     val playerState: StateFlow<PlayerState> = playerController.state
 
     private var observeJob: Job? = null
+    private var playlistsJob: Job? = null
 
     init {
         observeLibrary()
@@ -50,7 +53,9 @@ class LibraryViewModel(
     }
 
     fun retry() {
+        musicRepository.refresh()
         observeLibrary()
+        observePlaylists()
     }
 
     fun onSelectTab(tab: LibraryTab) {
@@ -127,10 +132,26 @@ class LibraryViewModel(
     }
 
     private fun observePlaylists() {
-        viewModelScope.launch {
+        playlistsJob?.cancel()
+        _uiState.update { it.copy(isPlaylistsLoading = true, playlistsErrorMessage = null) }
+        playlistsJob = viewModelScope.launch {
             playlistRepository.observePlaylists()
+                .catch { error ->
+                    _uiState.update {
+                        it.copy(
+                            isPlaylistsLoading = false,
+                            playlistsErrorMessage = error.message ?: DEFAULT_PLAYLISTS_ERROR,
+                        )
+                    }
+                }
                 .collect { playlists ->
-                    _uiState.update { it.copy(playlists = playlists) }
+                    _uiState.update {
+                        it.copy(
+                            isPlaylistsLoading = false,
+                            playlists = playlists,
+                            playlistsErrorMessage = null,
+                        )
+                    }
                 }
         }
     }
@@ -146,6 +167,7 @@ class LibraryViewModel(
 
     companion object {
         private const val DEFAULT_ERROR_MESSAGE = "Unable to read local audio library."
+        private const val DEFAULT_PLAYLISTS_ERROR = "Unable to load playlists."
 
         fun factory(
             musicRepository: MusicRepository,

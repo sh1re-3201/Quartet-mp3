@@ -29,7 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,10 +62,11 @@ fun PlaylistScreen(
     onSkipNext: () -> Unit,
     onMiniPlayerClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetry: () -> Unit = onNavigateBack,
 ) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var showRenameDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     val playlist = uiState.playlist
 
     Scaffold(
@@ -118,7 +119,7 @@ fun PlaylistScreen(
 
             when {
                 uiState.isLoading -> LoadingState("Loading playlist...")
-                uiState.errorMessage != null -> ErrorState(uiState.errorMessage, onNavigateBack)
+                uiState.errorMessage != null -> ErrorState(uiState.errorMessage, onRetry)
                 playlist == null -> EmptyState("Playlist not found", "This playlist may have been deleted.")
                 playlist.songs.isEmpty() -> Column(
                     modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -137,6 +138,7 @@ fun PlaylistScreen(
                     onSongClick = onSongClick,
                     onRemoveSong = onRemoveSong,
                     onReorderCommitted = onReorderSongs,
+                    isPlaying = playerState.isPlaying,
                 )
             }
         }

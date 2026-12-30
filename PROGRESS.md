@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: REMEDIATION PHASE 1 COMPLETE (Phases 2–3 PENDING)
+## Current Status: REMEDIATION PHASES 1–2 COMPLETE (Phase 3 PENDING)
 
-> **Status Notice**: Original roadmap Phases 0–6 are complete. Audit remediation Phase 1 (playback lifecycle, persistence, data layer, local album art, and manifest hardening) is complete and verified; Phases 2 and 3 remain pending user approval.
+> **Status Notice**: Original roadmap Phases 0–6 are complete. Audit remediation Phases 1 and 2 are complete and verified (`assembleDebug test`, 0 `INTERNET` permissions, all files <= 200 lines); Phase 3 (cleanup & release verification) remains pending user approval.
 
 ---
 
@@ -108,9 +108,14 @@
 - [x] Upgrade Phase 1 unit tests (`DefaultPlaylistRepositoryTest`, `QueuePersistenceTest`, `QueuePersistenceHelperTest`, `DefaultSettingsRepositoryTest`, `DefaultMusicRepositoryTest`)
 - [x] Verified `.\gradlew.bat assembleDebug test`, 0 `INTERNET` permissions, `allowBackup="false"`, and all `app/src/main` files <= 200 lines
 
-### Remediation Phase 2 — UI, Drag-Reorder, Insets, Screen States & ViewModel Tests (`PENDING`)
-- [ ] Fix `ReorderableSongList` orphaned state/stale closures, layout-lag swaps, index-0 anchor, auto-scroll, and active indicator
-- [ ] Add `observePlaylists()` error/loading/retry handling, `PlaylistViewModel.retry()`, `AddSongsDialog` / `LibraryScreen` insets, `NowPlayingScreen` landscape & error/buffering states, `PermissionScreen` UX, `AppNavHost` lifecycle guard, `AlbumArt` request wiring & TalkBack fix, and ViewModel regression tests
+### Remediation Phase 2 — UI, Drag-Reorder, Insets, Screen States & ViewModel Tests (`DONE`)
+- [x] Fix `ReorderableSongList` orphaned `MutableState`/stale closures, add layout-lag swap guard, index-0 scroll anchor, edge auto-scroll, `AlbumArtRequest` wiring, and playing/paused indicator
+- [x] Add `observePlaylists()` error/loading/retry handling in `LibraryViewModel` & `LibraryPlaylistsTab`, add `PlaylistViewModel.retry()` wired to `PlaylistScreen` `ErrorState`, and use `rememberSaveable` for dialog state
+- [x] Fix `AddSongsDialog` `.safeDrawingPadding()`, search clear button, empty-library state, and saveable selection; add `.imePadding()` to `LibraryScreen` song list; fix disabled `PlaylistNameDialog` confirm tint
+- [x] Refine `PermissionScreen` (`ContextWrapper.findActivity()`, vertical scroll, Back-dismissal & denial UX)
+- [x] Update `NowPlayingViewModel` (seek before clear, reset scrub on skip/track change), `NowPlayingScreen`/`NowPlayingControls` (landscape `BoxWithConstraints`, buffering & error UI), `AppNavHost` (`Lifecycle.State.RESUMED` guards), `AlbumArt` (`AlbumArtRequest` + TalkBack fix), `MiniPlayer` (`onClickLabel`), and `SongRow`
+- [x] Upgrade `FakePlaylistRepository`, `LibraryViewModelTest`, `PlaylistViewModelTest`, and `NowPlayingViewModelTest`
+- [x] Verified `.\gradlew.bat assembleDebug test`, 0 `INTERNET` permissions, and all `app/src/main` files <= 200 lines
 
 ### Remediation Phase 3 — Release Config, Hygiene & Docs Cleanup (`PENDING`)
 - [ ] Clean up release R8 `packageScope` and `rules.keep`, verify `assembleRelease`

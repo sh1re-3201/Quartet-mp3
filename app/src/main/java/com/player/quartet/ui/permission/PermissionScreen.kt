@@ -3,6 +3,7 @@ package com.player.quartet.ui.permission
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.Button
@@ -29,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,17 +62,16 @@ fun AudioPermissionGate(
     grantedContent: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = remember(context) { context.findActivity() }
     val permission = remember { requiredAudioPermission() }
 
-    var isGranted by remember {
-        mutableStateOf(context.hasPermission(permission))
-    }
+    var isGranted by remember { mutableStateOf(context.hasPermission(permission)) }
     var hasRequestedOnce by rememberSaveable { mutableStateOf(false) }
+    var sawRationaleBeforeRequest by rememberSaveable { mutableStateOf(false) }
+    var nonRationaleDenials by rememberSaveable { mutableIntStateOf(0) }
     var showRationale by remember {
         mutableStateOf(
-            activity != null &&
-                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission),
+            activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, permission),
         )
     }
 
@@ -77,8 +80,10 @@ fun AudioPermissionGate(
     ) { granted ->
         isGranted = granted
         hasRequestedOnce = true
-        showRationale = !granted && activity != null &&
+        val rationaleNow = !granted && activity != null &&
             ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+        showRationale = rationaleNow
+        if (!granted && !rationaleNow) nonRationaleDenials++
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -95,11 +100,15 @@ fun AudioPermissionGate(
     if (isGranted) {
         grantedContent()
     } else {
-        val isPermanentlyDenied = hasRequestedOnce && !showRationale
+        val isPermanentlyDenied = !showRationale &&
+            ((hasRequestedOnce && sawRationaleBeforeRequest) || nonRationaleDenials >= 2)
         PermissionScreen(
-            showRationale = showRationale,
+            showSettingsSecondary = !isPermanentlyDenied && (showRationale || hasRequestedOnce),
             isPermanentlyDenied = isPermanentlyDenied,
-            onRequestPermission = { launcher.launch(permission) },
+            onRequestPermission = {
+                sawRationaleBeforeRequest = showRationale
+                launcher.launch(permission)
+            },
             onOpenSettings = onOpenSettings,
         )
     }
@@ -107,7 +116,7 @@ fun AudioPermissionGate(
 
 @Composable
 fun PermissionScreen(
-    showRationale: Boolean,
+    showSettingsSecondary: Boolean,
     isPermanentlyDenied: Boolean,
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -118,37 +127,20 @@ fun PermissionScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
-            .padding(horizontal = 32.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(88.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.LibraryMusic,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(44.dp),
-            )
+            Icon(Icons.Rounded.LibraryMusic, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
         }
-
         Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Access your music library",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-        )
-
+        Text("Access your music library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(12.dp))
-
         Text(
             text = if (isPermanentlyDenied) {
                 "Audio permission is disabled. Open App Settings to allow Quartet to read and play your offline music files."
@@ -159,35 +151,28 @@ fun PermissionScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-
         Spacer(modifier = Modifier.height(28.dp))
-
         Button(
             onClick = if (isPermanentlyDenied) onOpenSettings else onRequestPermission,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
         ) {
-            Text(
-                text = if (isPermanentlyDenied) "Open App Settings" else "Allow Audio Access",
-                fontWeight = FontWeight.SemiBold,
-            )
+            Text(if (isPermanentlyDenied) "Open App Settings" else "Allow Audio Access", fontWeight = FontWeight.SemiBold)
         }
 
-        if (showRationale) {
+        if (showSettingsSecondary) {
             Spacer(modifier = Modifier.height(8.dp))
             TextButton(onClick = onOpenSettings) {
-                Text(
-                    text = "Open App Settings",
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Text(text = "Open App Settings", color = MaterialTheme.colorScheme.primary)
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private fun Context.hasPermission(permission: String): Boolean =

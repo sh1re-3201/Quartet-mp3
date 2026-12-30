@@ -53,6 +53,7 @@ fun SongRow(
         AlbumArt(
             albumId = song.albumId,
             contentDescription = null,
+            songUri = song.contentUri,
             modifier = Modifier.size(48.dp),
         )
 

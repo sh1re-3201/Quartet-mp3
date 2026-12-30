@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +49,9 @@ internal fun AddSongsDialog(
     onAddSongs: (List<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedIdsList by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    val selectedIds = remember(selectedIdsList) { selectedIdsList.toSet() }
 
     val filtered = remember(allSongs, query) {
         val trimmed = query.trim()
@@ -67,7 +70,7 @@ internal fun AddSongsDialog(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -83,7 +86,7 @@ internal fun AddSongsDialog(
                     )
                     TextButton(
                         enabled = selectedIds.isNotEmpty(),
-                        onClick = { onAddSongs(selectedIds.toList()); onDismiss() },
+                        onClick = { onAddSongs(selectedIdsList); onDismiss() },
                     ) {
                         Text(
                             text = "Add (${selectedIds.size})",
@@ -103,6 +106,13 @@ internal fun AddSongsDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     placeholder = { Text("Search songs to add") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -115,7 +125,9 @@ internal fun AddSongsDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                if (filtered.isEmpty()) {
+                if (allSongs.isEmpty()) {
+                    EmptyState("No songs in library", "Add audio files to your device first.")
+                } else if (filtered.isEmpty()) {
                     EmptyState("No matching songs", "Try another search query.")
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -124,10 +136,10 @@ internal fun AddSongsDialog(
                             val isChecked = alreadyAdded || song.id in selectedIds
                             val toggle = {
                                 if (!alreadyAdded) {
-                                    selectedIds = if (song.id in selectedIds) {
-                                        selectedIds - song.id
+                                    selectedIdsList = if (song.id in selectedIds) {
+                                        selectedIdsList - song.id
                                     } else {
-                                        selectedIds + song.id
+                                        selectedIdsList + song.id
                                     }
                                 }
                             }

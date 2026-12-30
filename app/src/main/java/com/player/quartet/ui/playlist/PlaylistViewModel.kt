@@ -11,6 +11,7 @@ import com.player.quartet.data.repo.MusicRepository
 import com.player.quartet.data.repo.PlaylistRepository
 import com.player.quartet.playback.PlayerController
 import com.player.quartet.playback.PlayerState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,14 @@ class PlaylistViewModel(
 
     val playerState: StateFlow<PlayerState> = playerController.state
 
+    private var observeJob: Job? = null
+
     init {
+        observePlaylist()
+    }
+
+    fun retry() {
+        musicRepository.refresh()
         observePlaylist()
     }
 
@@ -91,7 +99,9 @@ class PlaylistViewModel(
     }
 
     private fun observePlaylist() {
-        viewModelScope.launch {
+        observeJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        observeJob = viewModelScope.launch {
             combine(
                 playlistRepository.observePlaylistDetail(playlistId),
                 musicRepository.observeSongs(),

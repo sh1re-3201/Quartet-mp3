@@ -96,13 +96,38 @@ class PlaylistViewModelTest {
         assertNull(emptyVm.playerState.value.currentSong)
         assertFalse(emptyVm.playerState.value.isPlaying)
 
-        val failingRepo = object : MusicRepository {
-            override fun observeSongs(): Flow<List<Song>> = flow { throw IllegalStateException("Disk error") }
-            override suspend fun getSongs(): List<Song> = emptyList()
-        }
+        val failingRepo = FlakyMusicRepo(error = IllegalStateException("Disk error"))
         val errorVm = PlaylistViewModel(id, playlistRepo, failingRepo, FakePlayerController())
         assertFalse(errorVm.uiState.value.isLoading)
         assertEquals("Disk error", errorVm.uiState.value.errorMessage)
+
+        val recovered = listOf(sampleSong(7L, "Back"))
+        failingRepo.error = null
+        failingRepo.emit(recovered)
+        errorVm.retry()
+        assertEquals(1, failingRepo.refreshCalls)
+        assertFalse(errorVm.uiState.value.isLoading)
+        assertNull(errorVm.uiState.value.errorMessage)
+        assertEquals(recovered, errorVm.uiState.value.allLibrarySongs)
+    }
+
+    @Test
+    fun missingPlaylistId_finishesLoadingWithNullPlaylist() = runTest {
+        val playlistRepo = FakePlaylistRepository()
+        val vm = PlaylistViewModel(999L, playlistRepo, InMemoryMusicRepo(emptyList()), FakePlayerController())
+        assertFalse(vm.uiState.value.isLoading)
+        assertNull(vm.uiState.value.playlist)
+        assertNull(vm.uiState.value.errorMessage)
+    }
+
+    private class FlakyMusicRepo(var error: Throwable?) : MusicRepository {
+        private val flow = MutableStateFlow<List<Song>>(emptyList())
+        var refreshCalls = 0
+        fun emit(songs: List<Song>) { flow.value = songs }
+        override fun observeSongs(): Flow<List<Song>> =
+            error?.let { err -> flow { throw err } } ?: flow
+        override suspend fun getSongs(): List<Song> = flow.value
+        override fun refresh() { refreshCalls++ }
     }
 
     private class InMemoryMusicRepo(songs: List<Song>) : MusicRepository {

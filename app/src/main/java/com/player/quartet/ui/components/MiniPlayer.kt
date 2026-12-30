@@ -57,13 +57,14 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onClick)
+                    .clickable(onClickLabel = "Open Now Playing", onClick = onClick)
                     .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AlbumArt(
                     albumId = song.albumId,
                     contentDescription = song.album,
+                    songUri = song.contentUri,
                     iconSize = 20.dp,
                     cornerRadius = 6.dp,
                     modifier = Modifier.size(44.dp),

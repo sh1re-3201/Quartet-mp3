@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -31,7 +33,7 @@ fun AppNavHost(
         startDestination = Routes.LIBRARY,
         modifier = modifier,
     ) {
-        composable(Routes.LIBRARY) {
+        composable(Routes.LIBRARY) { backStackEntry ->
             val viewModel: LibraryViewModel = viewModel(
                 factory = LibraryViewModel.factory(
                     musicRepository = container.musicRepository,
@@ -52,13 +54,13 @@ fun AppNavHost(
                 onClearSearch = viewModel::onClearSearch,
                 onSelectTab = viewModel::onSelectTab,
                 onOpenPlaylist = { id ->
-                    navController.navigate(Routes.playlistDetail(id)) { launchSingleTop = true }
+                    navigateIfResumed(navController, backStackEntry, Routes.playlistDetail(id))
                 },
                 onCreatePlaylist = viewModel::onCreatePlaylist,
                 onRenamePlaylist = viewModel::onRenamePlaylist,
                 onDeletePlaylist = viewModel::onDeletePlaylist,
                 onMiniPlayerClick = {
-                    navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
+                    navigateIfResumed(navController, backStackEntry, Routes.NOW_PLAYING)
                 },
             )
         }
@@ -86,9 +88,7 @@ fun AppNavHost(
             PlaylistScreen(
                 uiState = uiState,
                 playerState = playerState,
-                onNavigateBack = {
-                    if (navController.previousBackStackEntry != null) navController.popBackStack()
-                },
+                onNavigateBack = { popIfResumed(navController, backStackEntry) },
                 onPlayPlaylist = viewModel::onPlayPlaylist,
                 onShufflePlay = viewModel::onShufflePlay,
                 onSongClick = viewModel::onSongClick,
@@ -100,12 +100,13 @@ fun AppNavHost(
                 onTogglePlayPause = viewModel::onTogglePlayPause,
                 onSkipNext = viewModel::onSkipNext,
                 onMiniPlayerClick = {
-                    navController.navigate(Routes.NOW_PLAYING) { launchSingleTop = true }
+                    navigateIfResumed(navController, backStackEntry, Routes.NOW_PLAYING)
                 },
+                onRetry = viewModel::retry,
             )
         }
 
-        composable(Routes.NOW_PLAYING) {
+        composable(Routes.NOW_PLAYING) { backStackEntry ->
             val viewModel: NowPlayingViewModel = viewModel(
                 factory = NowPlayingViewModel.factory(playerController = container.playerController),
             )
@@ -114,9 +115,7 @@ fun AppNavHost(
             NowPlayingScreen(
                 playerState = playerState,
                 scrubPositionMs = scrubPositionMs,
-                onNavigateBack = {
-                    if (navController.previousBackStackEntry != null) navController.popBackStack()
-                },
+                onNavigateBack = { popIfResumed(navController, backStackEntry) },
                 onTogglePlayPause = viewModel::onTogglePlayPause,
                 onSkipPrevious = viewModel::onSkipPrevious,
                 onSkipNext = viewModel::onSkipNext,
@@ -126,5 +125,21 @@ fun AppNavHost(
                 onCycleRepeatMode = viewModel::onCycleRepeatMode,
             )
         }
+    }
+}
+
+private fun navigateIfResumed(
+    navController: NavHostController,
+    entry: NavBackStackEntry,
+    route: String,
+) {
+    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED) {
+        navController.navigate(route) { launchSingleTop = true }
+    }
+}
+
+private fun popIfResumed(navController: NavHostController, entry: NavBackStackEntry) {
+    if (entry.lifecycle.currentState == Lifecycle.State.RESUMED && navController.previousBackStackEntry != null) {
+        navController.popBackStack()
     }
 }

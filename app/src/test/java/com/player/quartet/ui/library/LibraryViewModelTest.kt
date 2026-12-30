@@ -48,14 +48,20 @@ class LibraryViewModelTest {
     @Test
     fun observeSongs_errorThenRetryRecoversToSongs() = runTest {
         val repo = FakeMusicRepository(errorToThrow = SecurityException("Permission denied"))
-        val vm = LibraryViewModel(repo, FakePlaylistRepository(), FakePlayerController())
+        val playlistRepo = FakePlaylistRepository(musicRepository = repo)
+        val vm = LibraryViewModel(repo, playlistRepo, FakePlayerController())
         assertEquals("Permission denied", vm.uiState.value.errorMessage)
+        assertEquals("Permission denied", vm.uiState.value.playlistsErrorMessage)
+        assertFalse(vm.uiState.value.isPlaylistsLoading)
         val recovered = listOf(sampleSong(42L, "After Grant"))
         repo.errorToThrow = null
         vm.retry()
         repo.emit(recovered)
+        assertEquals(1, repo.refreshCalls)
         assertFalse(vm.uiState.value.isLoading)
+        assertFalse(vm.uiState.value.isPlaylistsLoading)
         assertNull(vm.uiState.value.errorMessage)
+        assertNull(vm.uiState.value.playlistsErrorMessage)
         assertEquals(recovered, vm.uiState.value.songs)
     }
 
@@ -92,8 +98,11 @@ class LibraryViewModelTest {
         vm.onSongClick(c)
         assertEquals(listOf(a, c), vm.playerState.value.queue)
         assertEquals(c, vm.playerState.value.currentSong)
+        val d = sampleSong(4L, "Stardust", artist = "Gamma")
+        repo.emit(listOf(a, b, c, d))
+        assertEquals(listOf(a, c, d), vm.uiState.value.filteredSongs)
         vm.onClearSearch()
-        assertEquals(listOf(a, b, c), vm.uiState.value.filteredSongs)
+        assertEquals(listOf(a, b, c, d), vm.uiState.value.filteredSongs)
     }
 
     @Test
@@ -120,10 +129,12 @@ class LibraryViewModelTest {
 
     private class FakeMusicRepository(var errorToThrow: Throwable? = null) : MusicRepository {
         private val updates = MutableSharedFlow<List<Song>>(extraBufferCapacity = 4)
+        var refreshCalls = 0
         suspend fun emit(songs: List<Song>) = updates.emit(songs)
         override fun observeSongs(): Flow<List<Song>> =
             errorToThrow?.let { err -> flow { throw err } } ?: updates
         override suspend fun getSongs(): List<Song> = emptyList()
+        override fun refresh() { refreshCalls++ }
     }
 
     private fun sampleSong(id: Long, title: String, artist: String = "Artist $id") = Song(

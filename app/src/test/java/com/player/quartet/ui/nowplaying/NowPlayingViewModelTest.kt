@@ -88,6 +88,30 @@ class NowPlayingViewModelTest {
         assertEquals(120_000L, viewModel.scrubPositionMs.value)
     }
 
+    @Test
+    fun seekScrubbing_resetsWhenSkippingOrTrackChangesExternally() = runTest {
+        val fakePlayer = FakePlayerController()
+        val s1 = sampleSong(1L, "One", durationMs = 180_000L)
+        val s2 = sampleSong(2L, "Two", durationMs = 200_000L)
+        fakePlayer.playQueue(listOf(s1, s2), startIndex = 0)
+        val viewModel = NowPlayingViewModel(fakePlayer)
+
+        viewModel.onSeekChange(0.5f)
+        assertEquals(90_000L, viewModel.scrubPositionMs.value)
+        viewModel.onSkipNext()
+        assertNull(viewModel.scrubPositionMs.value)
+
+        viewModel.onSeekChange(0.4f)
+        assertEquals(80_000L, viewModel.scrubPositionMs.value)
+        viewModel.onSkipPrevious()
+        assertNull(viewModel.scrubPositionMs.value)
+
+        viewModel.onSeekChange(0.6f)
+        assertEquals(108_000L, viewModel.scrubPositionMs.value)
+        fakePlayer.seekToNext()
+        assertNull(viewModel.scrubPositionMs.value)
+    }
+
     private fun sampleSong(
         id: Long,
         title: String,

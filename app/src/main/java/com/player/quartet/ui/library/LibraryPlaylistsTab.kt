@@ -30,7 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.player.quartet.data.model.PlaylistSummary
 import com.player.quartet.ui.components.AlbumArt
+import com.player.quartet.ui.components.ErrorState
+import com.player.quartet.ui.components.LoadingState
 
 @Composable
 internal fun PlaylistsTabContent(
@@ -49,7 +51,18 @@ internal fun PlaylistsTabContent(
     onRenamePlaylist: (PlaylistSummary) -> Unit,
     onDeletePlaylist: (PlaylistSummary) -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {},
 ) {
+    if (isLoading) {
+        LoadingState("Loading playlists...", modifier = modifier)
+        return
+    }
+    if (errorMessage != null) {
+        ErrorState(errorMessage, onRetry, modifier = modifier)
+        return
+    }
     if (playlists.isEmpty()) {
         Column(
             modifier = modifier.fillMaxSize().padding(32.dp),
@@ -136,7 +149,7 @@ fun PlaylistNameDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by remember(initialName) { mutableStateOf(initialName) }
+    var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -153,8 +166,9 @@ fun PlaylistNameDialog(
             TextButton(
                 enabled = name.isNotBlank(),
                 onClick = { onConfirm(name.trim()); onDismiss() },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
             ) {
-                Text(confirmLabel, color = MaterialTheme.colorScheme.primary)
+                Text(confirmLabel)
             }
         },
         dismissButton = {

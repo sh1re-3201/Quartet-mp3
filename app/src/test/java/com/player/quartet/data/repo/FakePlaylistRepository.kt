@@ -10,18 +10,20 @@ import kotlinx.coroutines.flow.map
 
 class FakePlaylistRepository(
     private val librarySongs: MutableStateFlow<List<Song>> = MutableStateFlow(emptyList()),
+    private val musicRepository: MusicRepository? = null,
 ) : PlaylistRepository {
 
     private data class StoredPlaylist(val id: Long, val name: String, val createdAt: Long, val songIds: List<Long>)
 
     private var nextId = 1L
     private val stored = MutableStateFlow<List<StoredPlaylist>>(emptyList())
+    private fun songsFlow(): Flow<List<Song>> = musicRepository?.observeSongs() ?: librarySongs
 
     fun setLibrarySongs(songs: List<Song>) {
         librarySongs.value = songs
     }
 
-    override fun observePlaylists(): Flow<List<PlaylistSummary>> = combine(stored, librarySongs) { playlists, songs ->
+    override fun observePlaylists(): Flow<List<PlaylistSummary>> = combine(stored, songsFlow()) { playlists, songs ->
         val byId = songs.associateBy { it.id }
         playlists.map { pl ->
             val resolved = pl.songIds.mapNotNull { byId[it] }
@@ -29,7 +31,7 @@ class FakePlaylistRepository(
         }
     }
 
-    override fun observePlaylistDetail(playlistId: Long): Flow<PlaylistDetail?> = combine(stored, librarySongs) { playlists, songs ->
+    override fun observePlaylistDetail(playlistId: Long): Flow<PlaylistDetail?> = combine(stored, songsFlow()) { playlists, songs ->
         val pl = playlists.firstOrNull { it.id == playlistId } ?: return@combine null
         val byId = songs.associateBy { it.id }
         PlaylistDetail(pl.id, pl.name, pl.createdAt, pl.songIds.mapNotNull { byId[it] })
@@ -66,8 +68,15 @@ class FakePlaylistRepository(
     }
 
     override suspend fun reorderPlaylistSongs(playlistId: Long, orderedSongIds: List<Long>) {
-        stored.value = stored.value.map {
-            if (it.id == playlistId) it.copy(songIds = orderedSongIds.distinct()) else it
+        stored.value = stored.value.map { pl ->
+            if (pl.id != playlistId) pl
+            else {
+                val existingSet = pl.songIds.toSet()
+                val validRequested = orderedSongIds.distinct().filter { it in existingSet }
+                val requestedSet = validRequested.toSet()
+                val preserved = pl.songIds.filter { it !in requestedSet }
+                pl.copy(songIds = validRequested + preserved)
+            }
         }
     }
 
