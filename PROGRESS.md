@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 5 COMPLETE (Waiting for User Approval to Start Phase 6)
+## Current Status: Phase 6 IN PROGRESS
 
-> **CLI Agent Handoff Notice**: Phase 5 is complete and verified (`assembleDebug`, `test`, and zero `INTERNET` permission in merged manifest). Do **NOT** start Phase 6 until the user approves proceeding.
+> **CLI Agent Handoff Notice**: Phase 5 is complete and approved. Currently executing Phase 6 (Final Unit Tests, Dark Theme Polish, Custom App Icon & README).
 
 ---
 
@@ -87,8 +87,8 @@
 - [x] Persist playback state changes and implement restore + Media3 `onPlaybackResumption` (restored paused at last song & position)
 - [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
-### Phase 6 — Tests, Dark Theme, App Icon & README (`PENDING`)
-- [ ] Add verified `kotlinx-coroutines-test` dependency
-- [ ] Write unit tests for `MediaItemMapper`, repositories, and ViewModels using fakes
-- [ ] Finalize dark theme, custom vector app icon, and `README.md`
-- [ ] Run `.\gradlew.bat test` and `.\gradlew.bat assembleDebug`, update `PROGRESS.md`, and **STOP**
+### Phase 6 — Tests, Dark Theme, App Icon & README (`IN PROGRESS`)
+- [x] `kotlinx-coroutines-test` configured (added in Phase 1)
+- [ ] Expand unit test coverage (`MediaItemMapper`, `SettingsRepository`, `QueuePersistenceHelper`, ViewModels)
+- [ ] Finalize dark launch theme, typography, Media3 3-arg `onPlaybackResumption`, custom vector app icon, and `README.md`
+- [ ] Run `.\gradlew.bat clean assembleDebug test`, verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
