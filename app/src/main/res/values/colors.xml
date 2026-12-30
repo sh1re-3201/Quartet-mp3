@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="spotify_black">#FF121212</color>
-    <color name="spotify_surface">#FF181818</color>
-    <color name="pastel_purple">#FFC4B5FD</color>
 </resources>

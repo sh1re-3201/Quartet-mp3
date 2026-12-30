@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: REMEDIATION PHASES 1–2 COMPLETE (Phase 3 PENDING)
+## Current Status: ALL PHASES (0–6) & REMEDIATION PHASES (1–3) COMPLETE
 
-> **Status Notice**: Original roadmap Phases 0–6 are complete. Audit remediation Phases 1 and 2 are complete and verified (`assembleDebug test`, 0 `INTERNET` permissions, all files <= 200 lines); Phase 3 (cleanup & release verification) remains pending user approval.
+> **Completion Notice**: Original roadmap Phases 0–6 and all 3 audit remediation phases are complete and verified (`clean assembleDebug assembleRelease test`, 0 `INTERNET` permissions in debug & release manifests, all files <= 200 lines).
 
 ---
 
@@ -117,6 +117,7 @@
 - [x] Upgrade `FakePlaylistRepository`, `LibraryViewModelTest`, `PlaylistViewModelTest`, and `NowPlayingViewModelTest`
 - [x] Verified `.\gradlew.bat assembleDebug test`, 0 `INTERNET` permissions, and all `app/src/main` files <= 200 lines
 
-### Remediation Phase 3 — Release Config, Hygiene & Docs Cleanup (`PENDING`)
-- [ ] Clean up release R8 `packageScope` and `rules.keep`, verify `assembleRelease`
-- [ ] Remove stale `ExampleInstrumentedTest.kt`, unused `colors.xml` entries, trailing whitespace, and hardcoded path in `README.md`
+### Remediation Phase 3 — Release Config, Hygiene & Docs Cleanup (`DONE`)
+- [x] Remove template gradual R8 `packageScope` from `app/build.gradle.kts` and replace WebView boilerplate in `rules.keep`
+- [x] Delete stale `ExampleInstrumentedTest.kt`, remove unused `colors.xml` entries, trim trailing whitespace in `settings.gradle.kts`, and update `README.md` (`$env:LOCALAPPDATA` + `LocalAlbumArtFetcher.kt`)
+- [x] Verify `.\gradlew.bat clean assembleDebug assembleRelease test`, 0 `INTERNET` permissions in debug & release manifests, and all source/doc files <= 200 lines

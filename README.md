@@ -6,7 +6,7 @@
 
 - **Automatic Device Audio Discovery**: Queries Android `MediaStore` (`IS_MUSIC != 0`) on `Dispatchers.IO` to find all typical audio formats (MP3, FLAC, M4A/AAC, WAV, OGG, OPUS, etc.), skipping ringtones/alarms and auto-refreshing via `ContentObserver`.
 - **Background Playback**: Runs `ExoPlayer` strictly inside `PlaybackService` (`MediaSessionService`) with media notification and lock-screen controls, audio focus handling, wake lock, and automatic pause on headphone unplug.
-- **Persistent Mini Player & Now Playing Screen**: Docked `MiniPlayer` with local album art (`Coil 3`, local `content://` URIs only) and full `NowPlayingScreen` featuring non-jumping seek scrubbing, shuffle, and repeat (`off` -> `all` -> `one`).
+- **Persistent Mini Player & Now Playing Screen**: Docked `MiniPlayer` with local album art (`Coil 3` + custom local `LocalAlbumArtFetcher` using `ContentResolver.loadThumbnail` on API 29+ and legacy/embedded fallback on API 26–28) and full `NowPlayingScreen` featuring non-jumping seek scrubbing, buffering/error status, landscape layout, shuffle, and repeat (`off` -> `all` -> `one`).
 - **Instant Search**: Case-insensitive search by song title or artist in the Library.
 - **Playlists (Room)**: Create, rename, and delete playlists; searchable multi-select song picker (**no duplicates allowed**, enforced via `UNIQUE(playlistId, songId)`); remove songs; drag-and-drop handle reordering; and one-tap **Shuffle Play**.
 - **Queue Persistence & Resumption (DataStore)**: Saves queue order, current track index, seek position, shuffle, and repeat mode. After app restart or force stop, the last state is restored **paused** (skipping deleted MediaStore tracks gracefully) and exposed via Media3 `onPlaybackResumption`.
@@ -21,7 +21,7 @@ app/src/main/java/com/player/quartet/
   App.kt, AppContainer.kt, MainActivity.kt
   data/
     model/       Song.kt, Playlist.kt
-    media/       MediaStoreDataSource.kt
+    media/       MediaStoreDataSource.kt, LocalAlbumArtFetcher.kt
     db/          AppDatabase.kt, Entities.kt, PlaylistDao.kt
     repo/        MusicRepository.kt, PlaylistRepository.kt, SettingsRepository.kt
   playback/      PlaybackService.kt, PlayerController.kt, PlayerState.kt,
@@ -51,7 +51,7 @@ app/src/main/java/com/player/quartet/
 ## Build, Test & Verify (Windows PowerShell)
 
 ```powershell
-$env:JAVA_HOME = "C:\Users\Anurgah\AppData\Local\Programs\Android Studio\jbr"
+$env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\Android Studio\jbr"
 
 # Clean build and run unit tests
 .\gradlew.bat clean assembleDebug test
