@@ -1,8 +1,8 @@
 # PROGRESS.md — Build & Phase Tracker
 
-## Current Status: Phase 6 IN PROGRESS
+## Current Status: ALL PHASES (0–6) COMPLETE
 
-> **CLI Agent Handoff Notice**: Phase 5 is complete and approved. Currently executing Phase 6 (Final Unit Tests, Dark Theme Polish, Custom App Icon & README).
+> **Completion Notice**: Quartet is feature-complete across Phases 0–6, passing `clean assembleDebug test` with zero warnings and zero `INTERNET` permissions in the merged manifest.
 
 ---
 
@@ -87,8 +87,8 @@
 - [x] Persist playback state changes and implement restore + Media3 `onPlaybackResumption` (restored paused at last song & position)
 - [x] Build, run unit tests (`.\gradlew.bat test`), verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
 
-### Phase 6 — Tests, Dark Theme, App Icon & README (`IN PROGRESS`)
+### Phase 6 — Tests, Dark Theme, App Icon & README (`DONE`)
 - [x] `kotlinx-coroutines-test` configured (added in Phase 1)
-- [ ] Expand unit test coverage (`MediaItemMapper`, `SettingsRepository`, `QueuePersistenceHelper`, ViewModels)
-- [ ] Finalize dark launch theme, typography, Media3 3-arg `onPlaybackResumption`, custom vector app icon, and `README.md`
-- [ ] Run `.\gradlew.bat clean assembleDebug test`, verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
+- [x] Expand unit test coverage (`MediaItemMapper`, `SettingsRepository`, `QueuePersistenceHelper`, ViewModels)
+- [x] Finalize dark launch theme, typography, Media3 3-arg `onPlaybackResumption`, custom vector app icon, and `README.md`
+- [x] Run `.\gradlew.bat clean assembleDebug test`, verify zero `INTERNET` permission, update `PROGRESS.md`, and **STOP**
