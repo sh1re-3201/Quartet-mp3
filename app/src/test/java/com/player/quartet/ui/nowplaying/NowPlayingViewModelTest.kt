@@ -72,6 +72,22 @@ class NowPlayingViewModelTest {
         assertEquals(100_000L, viewModel.playerState.value.positionMs)
     }
 
+    @Test
+    fun seekScrubbing_clampsOutOfBoundsFractions_andIgnoresUnstartedFinish() = runTest {
+        val fakePlayer = FakePlayerController()
+        fakePlayer.playQueue(listOf(sampleSong(1L, "Track", durationMs = 120_000L)))
+        val viewModel = NowPlayingViewModel(fakePlayer)
+
+        viewModel.onSeekFinished()
+        assertEquals(0L, viewModel.playerState.value.positionMs)
+
+        viewModel.onSeekChange(-0.25f)
+        assertEquals(0L, viewModel.scrubPositionMs.value)
+
+        viewModel.onSeekChange(1.5f)
+        assertEquals(120_000L, viewModel.scrubPositionMs.value)
+    }
+
     private fun sampleSong(
         id: Long,
         title: String,

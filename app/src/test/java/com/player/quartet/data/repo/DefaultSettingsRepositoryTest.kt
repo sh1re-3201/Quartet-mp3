@@ -77,4 +77,25 @@ class DefaultSettingsRepositoryTest {
             repository.getSnapshot(),
         )
     }
+
+    @Test
+    fun saveSnapshot_clampsNegativeIndexAndPositionToZero() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { tempFolder.newFile("clamped_playback.preferences_pb") },
+        )
+        val repository = DefaultSettingsRepository(dataStore)
+
+        repository.saveSnapshot(
+            PlaybackSnapshot(
+                queueSongIds = listOf(1L, 2L),
+                currentIndex = -4,
+                positionMs = -250L,
+            ),
+        )
+
+        val saved = repository.getSnapshot()
+        assertEquals(0, saved.currentIndex)
+        assertEquals(0L, saved.positionMs)
+    }
 }

@@ -8,8 +8,10 @@ import com.player.quartet.playback.FakePlayerController
 import com.player.quartet.util.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -80,6 +82,27 @@ class PlaylistViewModelTest {
         viewModel.onDeletePlaylist()
         assertTrue(viewModel.uiState.value.isDeleted)
         assertNull(viewModel.uiState.value.playlist)
+    }
+
+    @Test
+    fun emptyPlaylist_playAndShuffleAreSafeNoOps_andRepositoryErrorUpdatesUiState() = runTest {
+        val playlistRepo = FakePlaylistRepository()
+        val id = playlistRepo.createPlaylist("Empty")
+        val player = FakePlayerController()
+        val emptyVm = PlaylistViewModel(id, playlistRepo, InMemoryMusicRepo(emptyList()), player)
+
+        emptyVm.onPlayPlaylist()
+        emptyVm.onShufflePlay()
+        assertNull(emptyVm.playerState.value.currentSong)
+        assertFalse(emptyVm.playerState.value.isPlaying)
+
+        val failingRepo = object : MusicRepository {
+            override fun observeSongs(): Flow<List<Song>> = flow { throw IllegalStateException("Disk error") }
+            override suspend fun getSongs(): List<Song> = emptyList()
+        }
+        val errorVm = PlaylistViewModel(id, playlistRepo, failingRepo, FakePlayerController())
+        assertFalse(errorVm.uiState.value.isLoading)
+        assertEquals("Disk error", errorVm.uiState.value.errorMessage)
     }
 
     private class InMemoryMusicRepo(songs: List<Song>) : MusicRepository {
