@@ -2,28 +2,17 @@ package com.player.quartet.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -35,17 +24,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.player.quartet.data.model.PlaylistSummary
 import com.player.quartet.data.model.Song
 import com.player.quartet.playback.PlayerState
-import com.player.quartet.ui.components.EmptyState
-import com.player.quartet.ui.components.ErrorState
-import com.player.quartet.ui.components.LoadingState
 import com.player.quartet.ui.components.MiniPlayer
-import com.player.quartet.ui.components.SongRow
 
 @Composable
 fun LibraryScreen(
@@ -57,6 +40,9 @@ fun LibraryScreen(
     onSkipNext: () -> Unit,
     onSearchQueryChange: (String) -> Unit = {},
     onClearSearch: () -> Unit = {},
+    onFolderSearchQueryChange: (String) -> Unit = {},
+    onClearFolderSearch: () -> Unit = {},
+    onOpenFolder: (String) -> Unit = {},
     onSelectTab: (LibraryTab) -> Unit = {},
     onOpenPlaylist: (Long) -> Unit = {},
     onCreatePlaylist: (String) -> Unit = {},
@@ -81,22 +67,33 @@ fun LibraryScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            LibraryHeader(
-                uiState = uiState,
-                onNewPlaylistClick = { showCreateDialog = true },
-            )
+            LibraryHeader(uiState = uiState, onNewPlaylistClick = { showCreateDialog = true })
             SecondaryTabRow(
                 selectedTabIndex = uiState.selectedTab.ordinal,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.primary,
             ) {
+                Tab(uiState.selectedTab == LibraryTab.FOLDERS, { onSelectTab(LibraryTab.FOLDERS) }, text = { Text("Folders") })
                 Tab(uiState.selectedTab == LibraryTab.SONGS, { onSelectTab(LibraryTab.SONGS) }, text = { Text("Songs") })
                 Tab(uiState.selectedTab == LibraryTab.PLAYLISTS, { onSelectTab(LibraryTab.PLAYLISTS) }, text = { Text("Playlists") })
             }
-            if (uiState.selectedTab == LibraryTab.SONGS) {
-                SongsTabBody(uiState, playerState, onRetry, onSongClick, onSearchQueryChange, onClearSearch)
-            } else {
-                PlaylistsTabContent(
+            when (uiState.selectedTab) {
+                LibraryTab.FOLDERS -> FoldersTabContent(
+                    uiState = uiState,
+                    onRetry = onRetry,
+                    onOpenFolder = onOpenFolder,
+                    onSearchQueryChange = onFolderSearchQueryChange,
+                    onClearSearch = onClearFolderSearch,
+                )
+                LibraryTab.SONGS -> SongsTabBody(
+                    uiState = uiState,
+                    playerState = playerState,
+                    onRetry = onRetry,
+                    onSongClick = onSongClick,
+                    onSearchQueryChange = onSearchQueryChange,
+                    onClearSearch = onClearSearch,
+                )
+                LibraryTab.PLAYLISTS -> PlaylistsTabContent(
                     playlists = uiState.playlists,
                     onOpenPlaylist = onOpenPlaylist,
                     onCreateClick = { showCreateDialog = true },
@@ -122,9 +119,16 @@ fun LibraryScreen(
         DeletePlaylistDialog(target.name, { onDeletePlaylist(target.id) }) { deleteTargetId = null }
     }
 }
+
 @Composable
 private fun LibraryHeader(uiState: LibraryUiState, onNewPlaylistClick: () -> Unit) {
     val subtitle = when (uiState.selectedTab) {
+        LibraryTab.FOLDERS -> when {
+            uiState.isLoading || uiState.errorMessage != null -> null
+            uiState.folderSearchQuery.isNotBlank() -> "${uiState.filteredFolders.size} of ${uiState.folders.size} folders"
+            uiState.folders.size == 1 -> "1 folder"
+            else -> "${uiState.folders.size} folders"
+        }
         LibraryTab.SONGS -> when {
             uiState.isLoading || uiState.errorMessage != null -> null
             uiState.searchQuery.isNotBlank() -> "${uiState.filteredSongs.size} of ${uiState.songs.size} songs"
@@ -148,52 +152,6 @@ private fun LibraryHeader(uiState: LibraryUiState, onNewPlaylistClick: () -> Uni
         if (uiState.selectedTab == LibraryTab.PLAYLISTS) {
             IconButton(onClick = onNewPlaylistClick) {
                 Icon(Icons.Rounded.Add, contentDescription = "New playlist", tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongsTabBody(
-    uiState: LibraryUiState,
-    playerState: PlayerState,
-    onRetry: () -> Unit,
-    onSongClick: (Song) -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    onClearSearch: () -> Unit,
-) {
-    val hasSongs = !uiState.isLoading && uiState.errorMessage == null && uiState.songs.isNotEmpty()
-    if (hasSongs) {
-        OutlinedTextField(
-            value = uiState.searchQuery,
-            onValueChange = onSearchQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            placeholder = { Text("Search by title or artist") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-            trailingIcon = {
-                if (uiState.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = onClearSearch) { Icon(Icons.Rounded.Close, "Clear search") }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = Color.Transparent,
-            ),
-        )
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    when {
-        uiState.isLoading -> LoadingState("Scanning your audio library...")
-        uiState.errorMessage != null -> ErrorState(uiState.errorMessage, onRetry)
-        uiState.songs.isEmpty() -> EmptyState("No songs found", "Add MP3, FLAC, M4A, WAV, or OGG files to your device to see them here.")
-        uiState.filteredSongs.isEmpty() -> EmptyState("No matching songs", "Try searching for a different title or artist.", icon = Icons.Rounded.SearchOff)
-        else -> LazyColumn(modifier = Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(items = uiState.filteredSongs, key = { it.id }) { song ->
-                SongRow(song, { onSongClick(song) }, isCurrentSong = song.id == playerState.currentSong?.id, isPlaying = playerState.isPlaying)
             }
         }
     }

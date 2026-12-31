@@ -26,8 +26,10 @@ class LibraryViewModelTest {
     @Test
     fun initialState_isLoadingBeforeFirstEmission() = runTest {
         val vm = LibraryViewModel(FakeMusicRepository(), FakePlaylistRepository(), FakePlayerController())
+        assertEquals(LibraryTab.FOLDERS, vm.uiState.value.selectedTab)
         assertTrue(vm.uiState.value.isLoading)
         assertTrue(vm.uiState.value.songs.isEmpty())
+        assertTrue(vm.uiState.value.folders.isEmpty())
         assertNull(vm.uiState.value.errorMessage)
     }
 
@@ -120,6 +122,31 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun foldersTab_groupsByFolderAndSearchesByFolderPathOrSong() = runTest {
+        val repo = FakeMusicRepository()
+        val vm = LibraryViewModel(repo, FakePlaylistRepository(), FakePlayerController())
+        val ost1 = sampleSong(1L, "Sunrise", artist = "Sawano", folderName = "OST", folderPath = "Music/OST")
+        val ost2 = sampleSong(2L, "Sunset", artist = "Sawano", folderName = "OST", folderPath = "Music/OST")
+        val dl = sampleSong(3L, "Demo Tape", artist = "Indie", folderName = "Download", folderPath = "Download")
+        repo.emit(listOf(ost1, ost2, dl))
+
+        assertEquals(listOf("Download", "OST"), vm.uiState.value.folders.map { it.name })
+        assertEquals(2, vm.uiState.value.folders.first { it.name == "OST" }.songCount)
+
+        vm.onFolderSearchQueryChange("sawano")
+        assertEquals(listOf("OST"), vm.uiState.value.filteredFolders.map { it.name })
+
+        vm.onFolderSearchQueryChange("music/ost")
+        assertEquals(listOf("OST"), vm.uiState.value.filteredFolders.map { it.name })
+
+        vm.onFolderSearchQueryChange("demo")
+        assertEquals(listOf("Download"), vm.uiState.value.filteredFolders.map { it.name })
+
+        vm.onClearFolderSearch()
+        assertEquals(2, vm.uiState.value.filteredFolders.size)
+    }
+
+    @Test
     fun formatDuration_formatsEdgeCases() {
         assertEquals("0:00", formatDuration(-500L))
         assertEquals("0:00", formatDuration(0L))
@@ -137,7 +164,16 @@ class LibraryViewModelTest {
         override fun refresh() { refreshCalls++ }
     }
 
-    private fun sampleSong(id: Long, title: String, artist: String = "Artist $id") = Song(
-        id, title, artist, "Album $id", id, 200_000L, TestUri("content://media/external/audio/media/$id"),
+    private fun sampleSong(
+        id: Long,
+        title: String,
+        artist: String = "Artist $id",
+        folderName: String = "Music",
+        folderPath: String = "Music",
+    ) = Song(
+        id, title, artist, "Album $id", id, 200_000L,
+        TestUri("content://media/external/audio/media/$id"),
+        folderName = folderName,
+        folderPath = folderPath,
     )
 }

@@ -7,7 +7,8 @@
 - **Automatic Device Audio Discovery**: Queries Android `MediaStore` (`IS_MUSIC != 0`) on `Dispatchers.IO` to find all typical audio formats (MP3, FLAC, M4A/AAC, WAV, OGG, OPUS, etc.), skipping ringtones/alarms and auto-refreshing via `ContentObserver`.
 - **Background Playback**: Runs `ExoPlayer` strictly inside `PlaybackService` (`MediaSessionService`) with media notification and lock-screen controls, audio focus handling, wake lock, and automatic pause on headphone unplug.
 - **Persistent Mini Player & Now Playing Screen**: Docked `MiniPlayer` with local album art (`Coil 3` + custom local `LocalAlbumArtFetcher` using `ContentResolver.loadThumbnail` on API 29+ and legacy/embedded fallback on API 26–28) and full `NowPlayingScreen` featuring non-jumping seek scrubbing, buffering/error status, landscape layout, shuffle, and repeat (`off` -> `all` -> `one`).
-- **Instant Search**: Case-insensitive search by song title or artist in the Library.
+- **Folder Grouping & Folder Playback**: Default **Folders** tab groups device songs by folder (API 29+ `RELATIVE_PATH` / API 26–28 `DATA`) with cover art, parent path subtitles, search by folder/path/song/artist, and a playlist-style **Folder Detail** screen (`Shuffle Play`, `Play`, in-folder search).
+- **Instant Search**: Case-insensitive search by song title or artist across Folders, Songs, and Folder Detail.
 - **Playlists (Room)**: Create, rename, and delete playlists; searchable multi-select song picker (**no duplicates allowed**, enforced via `UNIQUE(playlistId, songId)`); remove songs; drag-and-drop handle reordering; and one-tap **Shuffle Play**.
 - **Queue Persistence & Resumption (DataStore)**: Saves queue order, current track index, seek position, shuffle, and repeat mode. After app restart or force stop, the last state is restored **paused** (skipping deleted MediaStore tracks gracefully) and exposed via Media3 `onPlaybackResumption`.
 - **Strictly Offline**: No accounts, streaming, ads, analytics, tag editing, equalizer, or `android.permission.INTERNET`.
@@ -20,7 +21,7 @@ Single-module (`:app`), single-Activity (`MainActivity`) MVVM architecture with 
 app/src/main/java/com/player/quartet/
   App.kt, AppContainer.kt, MainActivity.kt
   data/
-    model/       Song.kt, Playlist.kt
+    model/       Song.kt, Playlist.kt, AudioFolder.kt
     media/       MediaStoreDataSource.kt, LocalAlbumArtFetcher.kt
     db/          AppDatabase.kt, Entities.kt, PlaylistDao.kt
     repo/        MusicRepository.kt, PlaylistRepository.kt, SettingsRepository.kt
@@ -30,7 +31,9 @@ app/src/main/java/com/player/quartet/
     theme/       Color.kt, Theme.kt, Type.kt
     nav/         Routes.kt, AppNavHost.kt
     permission/  PermissionScreen.kt
-    library/     LibraryScreen.kt, LibraryPlaylistsTab.kt, LibraryViewModel.kt
+    folder/      FolderScreen.kt, FolderViewModel.kt
+    library/     LibraryScreen.kt, LibraryFoldersTab.kt, LibrarySongsTab.kt,
+                 LibraryPlaylistsTab.kt, LibraryViewModel.kt
     nowplaying/  NowPlayingScreen.kt, NowPlayingControls.kt, NowPlayingViewModel.kt
     playlist/    PlaylistScreen.kt, PlaylistViewModel.kt, AddSongsDialog.kt,
                  ReorderableSongList.kt

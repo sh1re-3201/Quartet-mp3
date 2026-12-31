@@ -5,8 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.player.quartet.data.model.AudioFolderSummary
 import com.player.quartet.data.model.PlaylistSummary
 import com.player.quartet.data.model.Song
+import com.player.quartet.data.model.filterFolders
+import com.player.quartet.data.model.groupSongsByFolder
 import com.player.quartet.data.repo.MusicRepository
 import com.player.quartet.data.repo.PlaylistRepository
 import com.player.quartet.playback.PlayerController
@@ -19,13 +22,16 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class LibraryTab { SONGS, PLAYLISTS }
+enum class LibraryTab { FOLDERS, SONGS, PLAYLISTS }
 
 data class LibraryUiState(
-    val selectedTab: LibraryTab = LibraryTab.SONGS,
+    val selectedTab: LibraryTab = LibraryTab.FOLDERS,
     val isLoading: Boolean = true,
     val songs: List<Song> = emptyList(),
     val filteredSongs: List<Song> = emptyList(),
+    val folders: List<AudioFolderSummary> = emptyList(),
+    val filteredFolders: List<AudioFolderSummary> = emptyList(),
+    val folderSearchQuery: String = "",
     val playlists: List<PlaylistSummary> = emptyList(),
     val isPlaylistsLoading: Boolean = true,
     val playlistsErrorMessage: String? = null,
@@ -41,7 +47,6 @@ class LibraryViewModel(
 
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
-
     val playerState: StateFlow<PlayerState> = playerController.state
 
     private var observeJob: Job? = null
@@ -64,25 +69,28 @@ class LibraryViewModel(
 
     fun onSearchQueryChange(query: String) {
         _uiState.update { current ->
+            current.copy(searchQuery = query, filteredSongs = filterSongs(current.songs, query))
+        }
+    }
+
+    fun onClearSearch() = onSearchQueryChange("")
+
+    fun onFolderSearchQueryChange(query: String) {
+        _uiState.update { current ->
             current.copy(
-                searchQuery = query,
-                filteredSongs = filterSongs(current.songs, query),
+                folderSearchQuery = query,
+                filteredFolders = filterFolders(current.folders, current.songs, query),
             )
         }
     }
 
-    fun onClearSearch() {
-        onSearchQueryChange("")
-    }
+    fun onClearFolderSearch() = onFolderSearchQueryChange("")
 
     fun onSongClick(song: Song) {
         val visibleSongs = _uiState.value.filteredSongs
         val index = visibleSongs.indexOfFirst { it.id == song.id }
-        if (index >= 0) {
-            playerController.playQueue(visibleSongs, index)
-        } else {
-            playerController.playQueue(listOf(song), 0)
-        }
+        if (index >= 0) playerController.playQueue(visibleSongs, index)
+        else playerController.playQueue(listOf(song), 0)
     }
 
     fun onCreatePlaylist(name: String) {
@@ -97,13 +105,8 @@ class LibraryViewModel(
         viewModelScope.launch { playlistRepository.deletePlaylist(playlistId) }
     }
 
-    fun onTogglePlayPause() {
-        playerController.togglePlayPause()
-    }
-
-    fun onSkipNext() {
-        playerController.seekToNext()
-    }
+    fun onTogglePlayPause() = playerController.togglePlayPause()
+    fun onSkipNext() = playerController.seekToNext()
 
     private fun observeLibrary() {
         observeJob?.cancel()
@@ -112,18 +115,18 @@ class LibraryViewModel(
             musicRepository.observeSongs()
                 .catch { error ->
                     _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = error.message ?: DEFAULT_ERROR_MESSAGE,
-                        )
+                        it.copy(isLoading = false, errorMessage = error.message ?: DEFAULT_ERROR_MESSAGE)
                     }
                 }
                 .collect { songs ->
+                    val folders = groupSongsByFolder(songs)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             songs = songs,
                             filteredSongs = filterSongs(songs, it.searchQuery),
+                            folders = folders,
+                            filteredFolders = filterFolders(folders, songs, it.folderSearchQuery),
                             errorMessage = null,
                         )
                     }
@@ -146,11 +149,7 @@ class LibraryViewModel(
                 }
                 .collect { playlists ->
                     _uiState.update {
-                        it.copy(
-                            isPlaylistsLoading = false,
-                            playlists = playlists,
-                            playlistsErrorMessage = null,
-                        )
+                        it.copy(isPlaylistsLoading = false, playlists = playlists, playlistsErrorMessage = null)
                     }
                 }
         }
@@ -159,9 +158,9 @@ class LibraryViewModel(
     private fun filterSongs(songs: List<Song>, query: String): List<Song> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return songs
-        return songs.filter { song ->
-            song.title.contains(trimmed, ignoreCase = true) ||
-                song.artist.contains(trimmed, ignoreCase = true)
+        return songs.filter {
+            it.title.contains(trimmed, ignoreCase = true) ||
+                it.artist.contains(trimmed, ignoreCase = true)
         }
     }
 

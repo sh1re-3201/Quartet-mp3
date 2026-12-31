@@ -59,7 +59,7 @@ MediaStore / Room / DataStore    v
 ```text
 App.kt, AppContainer.kt, MainActivity.kt
 data/
-  model/        Song.kt, Playlist.kt
+  model/        Song.kt, Playlist.kt, AudioFolder.kt
   media/        MediaStoreDataSource.kt
   db/           AppDatabase.kt, PlaylistDao.kt, Entities.kt
   repo/         MusicRepository.kt, PlaylistRepository.kt, SettingsRepository.kt
@@ -68,7 +68,8 @@ ui/
   theme/        Color.kt, Theme.kt, Type.kt
   nav/          AppNavHost.kt, Routes.kt
   permission/   PermissionScreen.kt
-  library/      LibraryScreen.kt, LibraryViewModel.kt
+  folder/       FolderScreen.kt, FolderViewModel.kt
+  library/      LibraryScreen.kt, LibraryFoldersTab.kt, LibrarySongsTab.kt, LibraryPlaylistsTab.kt, LibraryViewModel.kt
   nowplaying/   NowPlayingScreen.kt, NowPlayingViewModel.kt
   playlist/     PlaylistScreen.kt, PlaylistViewModel.kt
   components/   MiniPlayer.kt, SongRow.kt, EmptyErrorLoading.kt
@@ -113,9 +114,10 @@ ui/
 
 Every screen must handle **loading**, **empty**, and **error** states cleanly:
 1. **Permission**: Explains why local audio storage access is needed; handles permanent denial with an "Open App Settings" button (`ACTION_APPLICATION_DETAILS_SETTINGS`).
-2. **Library**: Two tabs (`Songs`, `Playlists`), search bar (title or artist), persistent bottom `MiniPlayer` when a track is loaded.
-3. **Now Playing**: Album art (with fallback vector placeholder), title, artist, interactive seek bar + timestamps, previous / play-pause / next transport, shuffle toggle, repeat cycle (`off` -> `all` -> `one`).
-4. **Playlist Detail**: Song list for a playlist, one-tap **Shuffle Play** and **Play** header actions, add songs picker (duplicates disallowed), remove song, reorder songs via drag-and-drop handles, rename/delete actions.
+2. **Library**: Three tabs (`Folders` default, `Songs`, `Playlists`), search bars (folders/songs by name, path, title, or artist), persistent bottom `MiniPlayer` when a track is loaded.
+3. **Folder Detail**: Playlist-style view of songs inside a device folder, showing folder path, track count, **Shuffle Play** / **Play** buttons, and in-folder search.
+4. **Now Playing**: Album art (with fallback vector placeholder), title, artist, interactive seek bar + timestamps, previous / play-pause / next transport, shuffle toggle, repeat cycle (`off` -> `all` -> `one`).
+5. **Playlist Detail**: Song list for a playlist, one-tap **Shuffle Play** and **Play** header actions, add songs picker (duplicates disallowed), remove song, reorder songs via drag-and-drop handles, rename/delete actions.
 
 ## 7. Implementation Phases & Acceptance Criteria
 
@@ -140,3 +142,6 @@ Every screen must handle **loading**, **empty**, and **error** states cleanly:
 - **Phase 6 — Tests, Polish & Release Readiness**
   Unit tests (`MediaItemMapper`, repositories, ViewModels with fakes), dark theme polish, custom app icon, `README.md`.
   *DONE*: `.\gradlew.bat test` and `.\gradlew.bat assembleDebug` both succeed with zero errors.
+- **Phase 7 — Folder Grouping & Folder Playback**
+  Cross-API `MediaStore` folder extraction (`RELATIVE_PATH` API 29+, `DATA` API 26–28), default `Folders` tab on `LibraryScreen` with search, and playlist-style `FolderScreen` (`Shuffle Play`, `Play`, in-folder search, scoped queue).
+  *DONE*: `.\gradlew.bat assembleDebug test` succeeds with zero `INTERNET` permissions and all files <= 200 lines.

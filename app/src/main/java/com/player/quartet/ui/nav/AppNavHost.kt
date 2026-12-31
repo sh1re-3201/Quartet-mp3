@@ -15,6 +15,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.player.quartet.AppContainer
+import com.player.quartet.ui.folder.FolderScreen
+import com.player.quartet.ui.folder.FolderViewModel
 import com.player.quartet.ui.library.LibraryScreen
 import com.player.quartet.ui.library.LibraryViewModel
 import com.player.quartet.ui.nowplaying.NowPlayingScreen
@@ -52,6 +54,11 @@ fun AppNavHost(
                 onSkipNext = viewModel::onSkipNext,
                 onSearchQueryChange = viewModel::onSearchQueryChange,
                 onClearSearch = viewModel::onClearSearch,
+                onFolderSearchQueryChange = viewModel::onFolderSearchQueryChange,
+                onClearFolderSearch = viewModel::onClearFolderSearch,
+                onOpenFolder = { key ->
+                    navigateIfResumed(navController, backStackEntry, Routes.folderDetail(key))
+                },
                 onSelectTab = viewModel::onSelectTab,
                 onOpenPlaylist = { id ->
                     navigateIfResumed(navController, backStackEntry, Routes.playlistDetail(id))
@@ -59,6 +66,38 @@ fun AppNavHost(
                 onCreatePlaylist = viewModel::onCreatePlaylist,
                 onRenamePlaylist = viewModel::onRenamePlaylist,
                 onDeletePlaylist = viewModel::onDeletePlaylist,
+                onMiniPlayerClick = {
+                    navigateIfResumed(navController, backStackEntry, Routes.NOW_PLAYING)
+                },
+            )
+        }
+
+        composable(
+            route = Routes.FOLDER_DETAIL,
+            arguments = listOf(navArgument(Routes.ARG_FOLDER_KEY) { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val folderKey = backStackEntry.arguments?.getString(Routes.ARG_FOLDER_KEY).orEmpty()
+            val viewModel: FolderViewModel = viewModel(
+                factory = FolderViewModel.factory(
+                    folderKey = folderKey,
+                    musicRepository = container.musicRepository,
+                    playerController = container.playerController,
+                ),
+            )
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+            FolderScreen(
+                uiState = uiState,
+                playerState = playerState,
+                onNavigateBack = { popIfResumed(navController, backStackEntry) },
+                onRetry = viewModel::retry,
+                onPlayFolder = viewModel::onPlayFolder,
+                onShufflePlay = viewModel::onShufflePlay,
+                onSongClick = viewModel::onSongClick,
+                onSearchQueryChange = viewModel::onSearchQueryChange,
+                onClearSearch = viewModel::onClearSearch,
+                onTogglePlayPause = viewModel::onTogglePlayPause,
+                onSkipNext = viewModel::onSkipNext,
                 onMiniPlayerClick = {
                     navigateIfResumed(navController, backStackEntry, Routes.NOW_PLAYING)
                 },

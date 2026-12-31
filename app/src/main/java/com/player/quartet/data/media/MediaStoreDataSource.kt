@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import com.player.quartet.data.model.Song
+import com.player.quartet.data.model.resolveFolderInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -76,7 +77,7 @@ class MediaStoreDataSource(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
 
-        val projection = arrayOf(
+        val baseProjection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -85,6 +86,15 @@ class MediaStoreDataSource(
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DISPLAY_NAME,
         )
+        val projection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            baseProjection + arrayOf(
+                MediaStore.Audio.Media.RELATIVE_PATH,
+                MediaStore.Audio.Media.BUCKET_DISPLAY_NAME,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            baseProjection + MediaStore.Audio.Media.DATA
+        }
         // IS_MUSIC != 0 returns all typical music formats indexed by MediaStore
         // (MP3, FLAC, M4A/AAC, WAV, OGG, OPUS, etc.).
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 0"
@@ -99,6 +109,22 @@ class MediaStoreDataSource(
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val displayNameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+            val relativePathCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
+            } else {
+                -1
+            }
+            val bucketCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.BUCKET_DISPLAY_NAME)
+            } else {
+                -1
+            }
+            @Suppress("DEPRECATION")
+            val dataCol = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
+            } else {
+                -1
+            }
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
@@ -111,6 +137,10 @@ class MediaStoreDataSource(
                 val album = normalizeMetadata(cursor.getString(albumCol), UNKNOWN_ALBUM)
                 val albumId = cursor.getLong(albumIdCol)
                 val durationMs = cursor.getLong(durationCol).coerceAtLeast(0L)
+                val relativePath = if (relativePathCol >= 0) cursor.getString(relativePathCol) else null
+                val bucketName = if (bucketCol >= 0) cursor.getString(bucketCol) else null
+                val filePath = if (dataCol >= 0) cursor.getString(dataCol) else null
+                val (folderName, folderPath) = resolveFolderInfo(relativePath, bucketName, filePath)
                 val contentUri = ContentUris.withAppendedId(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     id,
@@ -125,6 +155,8 @@ class MediaStoreDataSource(
                         albumId = albumId,
                         durationMs = durationMs,
                         contentUri = contentUri,
+                        folderName = folderName,
+                        folderPath = folderPath,
                     ),
                 )
             }
